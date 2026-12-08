@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 
 // ============================================================================
 // KOMPONEN IKON SVG MANDIRI (Mencegah error import eksternal / layar putih)
@@ -496,6 +496,52 @@ export default function App() {
   });
 
   const [proofModalShipment, setProofModalShipment] = useState(null);
+
+  // PWA Install Prompt
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    const checkStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    setIsStandalone(checkStandalone);
+
+    const onBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setDeferredPrompt(null);
+      setIsStandalone(true);
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setDeferredPrompt(null);
+        triggerToast(
+          'Aplikasi Diinstall',
+          'EPI TMS sedang dipasang ke perangkat Anda.'
+        );
+      }
+      return;
+    }
+    triggerToast(
+      'Cara Install Aplikasi',
+      'Buka menu browser (⋮ di Chrome Android / Share di Safari) lalu pilih "Install app" atau "Tambahkan ke Layar Utama".'
+    );
+  };
 
   // Modal Lapor Kendala di Jalan (Pecah Ban / Mogok / Darurat)
   const [incidentModalShipment, setIncidentModalShipment] = useState(null);
@@ -1303,6 +1349,17 @@ export default function App() {
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               Sinkronisasi Real-Time Aktif
             </span>
+
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={handleInstallPwa}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
+              >
+                <Icon name="smartphone" className="w-3.5 h-3.5" />
+                <span>Install App</span>
+              </button>
+            )}
 
             <button
               type="button"
