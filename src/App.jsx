@@ -477,6 +477,17 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
+  const [recoveryPhone, setRecoveryPhone] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryStep, setRecoveryStep] = useState('identify');
+  const [recoveryMessage, setRecoveryMessage] = useState('');
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [emailRecoveryOpen, setEmailRecoveryOpen] = useState(false);
+  const [emailRecoveryPassword, setEmailRecoveryPassword] = useState('');
 
   // Tab Admin: 'monitoring' | 'rute' | 'invoice'
   const [adminTab, setAdminTab] = useState('monitoring');
@@ -587,9 +598,10 @@ export default function App() {
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         setSession(nextSession ?? null);
         if (!nextSession) setDbConnected(false);
+        if (event === 'PASSWORD_RECOVERY') setEmailRecoveryOpen(true);
       }
     );
 
@@ -802,6 +814,109 @@ export default function App() {
       setLoginPassword('');
     } finally {
       setLoginSubmitting(false);
+    }
+  };
+
+  const openRecoveryModal = () => {
+    setRecoveryIdentifier(loginIdentifier);
+    setRecoveryPhone('');
+    setRecoveryCode('');
+    setRecoveryNewPassword('');
+    setRecoveryStep('identify');
+    setRecoveryMessage('');
+    setRecoveryError('');
+    setShowRecoveryModal(true);
+  };
+
+  const handleRequestPasswordRecovery = async (e) => {
+    e.preventDefault();
+    setRecoveryBusy(true);
+    setRecoveryMessage('');
+    setRecoveryError('');
+    try {
+      const identifier = recoveryIdentifier.trim();
+      if (identifier.includes('@')) {
+        const { error } = await supabase.auth.resetPasswordForEmail(identifier, {
+          redirectTo: window.location.origin
+        });
+        if (error) throw error;
+        setRecoveryMessage('Jika email terdaftar, tautan pemulihan sudah dikirim. Periksa inbox dan folder spam.');
+        return;
+      }
+
+      const digits = identifier.replace(/\D/g, '');
+      if (digits.length < 8 || digits.length > 15) {
+        throw new Error('Masukkan email admin atau nomor HP sopir yang valid.');
+      }
+      const phone = digits.startsWith('0')
+        ? `+62${digits.slice(1)}`
+        : digits.startsWith('62')
+          ? `+${digits}`
+          : `+${digits}`;
+      const { error } = await supabase.auth.signInWithOtp({
+        phone,
+        options: { shouldCreateUser: false }
+      });
+      if (error) throw error;
+      setRecoveryPhone(phone);
+      setRecoveryStep('verify');
+      setRecoveryMessage('Kode verifikasi dikirim melalui SMS jika nomor terdaftar.');
+    } catch (error) {
+      setRecoveryError(error.message || 'Tidak dapat memulai pemulihan password.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleVerifyRecoveryCode = async (e) => {
+    e.preventDefault();
+    setRecoveryBusy(true);
+    setRecoveryMessage('');
+    setRecoveryError('');
+    try {
+      const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
+        phone: recoveryPhone,
+        token: recoveryCode,
+        type: 'sms'
+      });
+      if (verifyError) throw verifyError;
+      if (verified.user?.app_metadata?.role !== 'driver') {
+        await supabase.auth.signOut();
+        throw new Error('Akun ini bukan akun sopir. Gunakan email pemulihan untuk akun admin.');
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: recoveryNewPassword
+      });
+      if (updateError) throw updateError;
+
+      await supabase.auth.signOut();
+      setShowRecoveryModal(false);
+      setLoginIdentifier(recoveryIdentifier);
+      setLoginPassword('');
+      setLoginError('Password berhasil diubah. Silakan masuk dengan password baru.');
+    } catch (error) {
+      setRecoveryError(error.message || 'Kode tidak valid atau gagal memperbarui password.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleEmailRecoveryPassword = async (e) => {
+    e.preventDefault();
+    setRecoveryBusy(true);
+    setRecoveryError('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: emailRecoveryPassword });
+      if (error) throw error;
+      setEmailRecoveryOpen(false);
+      setEmailRecoveryPassword('');
+      setRecoveryError('');
+      triggerToast('Password Diperbarui', 'Password admin berhasil diubah.');
+    } catch (error) {
+      setRecoveryError(error.message || 'Gagal memperbarui password.');
+    } finally {
+      setRecoveryBusy(false);
     }
   };
 
@@ -1876,6 +1991,11 @@ export default function App() {
             >
               {loginSubmitting ? 'Memproses...' : 'Masuk'}
             </button>
+            <div className="text-right">
+              <button type="button" onClick={openRecoveryModal} className="text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer">
+                Lupa password?
+              </button>
+            </div>
 
             {session && session.user?.app_metadata?.role !== 'admin' && (
               <button
@@ -1898,6 +2018,44 @@ export default function App() {
               </button>
             )}
           </form>
+          {showRecoveryModal && (
+            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4">
+              <section className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <header className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
+                  <div>
+                    <h3 className="text-sm font-extrabold">Lupa Password</h3>
+                    <p className="mt-0.5 text-[11px] text-slate-400">Pemulihan akun Admin atau Sopir</p>
+                  </div>
+                  <button type="button" onClick={() => setShowRecoveryModal(false)} className="text-slate-400 hover:text-white" aria-label="Tutup">
+                    <Icon name="x" className="w-5 h-5" />
+                  </button>
+                </header>
+                <form onSubmit={recoveryStep === 'identify' ? handleRequestPasswordRecovery : handleVerifyRecoveryCode} className="space-y-3 p-5 text-xs">
+                  {recoveryStep === 'identify' ? (
+                    <>
+                      <p className="text-slate-600">Masukkan email admin atau nomor HP sopir yang terdaftar.</p>
+                      <label className="block font-bold uppercase text-slate-700">Email / No. HP</label>
+                      <input type="text" required autoComplete="username" placeholder="admin@email.com atau 081234567890" value={recoveryIdentifier} onChange={(e) => setRecoveryIdentifier(e.target.value)} className="-mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-medium" />
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-slate-600">Masukkan kode SMS yang dikirim ke {recoveryPhone}, lalu buat password baru.</p>
+                      <label className="block font-bold uppercase text-slate-700">Kode OTP</label>
+                      <input type="text" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" placeholder="6 digit" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="-mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono" />
+                      <label className="block font-bold uppercase text-slate-700">Password Baru</label>
+                      <input type="password" required minLength={8} autoComplete="new-password" placeholder="Minimal 8 karakter" value={recoveryNewPassword} onChange={(e) => setRecoveryNewPassword(e.target.value)} className="-mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+                    </>
+                  )}
+                  {recoveryMessage && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-semibold text-emerald-800">{recoveryMessage}</p>}
+                  {recoveryError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{recoveryError}</p>}
+                  <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
+                    <button type="button" onClick={() => setShowRecoveryModal(false)} className="rounded-xl border border-slate-300 px-4 py-2 font-bold text-slate-700">Tutup</button>
+                    <button type="submit" disabled={recoveryBusy} className="rounded-xl bg-slate-900 px-4 py-2 font-extrabold text-white disabled:opacity-60">{recoveryBusy ? 'Memproses...' : recoveryStep === 'identify' ? 'Kirim Pemulihan' : 'Verifikasi & Ubah Password'}</button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1928,6 +2086,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans antialiased">
+      {emailRecoveryOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4">
+          <section className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <header className="bg-slate-900 px-5 py-4 text-white">
+              <h3 className="text-sm font-extrabold">Atur Password Baru</h3>
+              <p className="mt-0.5 text-[11px] text-slate-400">Tautan pemulihan email terverifikasi.</p>
+            </header>
+            <form onSubmit={handleEmailRecoveryPassword} className="space-y-3 p-5 text-xs">
+              <label className="block font-bold uppercase text-slate-700">Password Baru</label>
+              <input type="password" required minLength={8} autoComplete="new-password" placeholder="Minimal 8 karakter" value={emailRecoveryPassword} onChange={(e) => setEmailRecoveryPassword(e.target.value)} className="-mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+              {recoveryError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{recoveryError}</p>}
+              <button type="submit" disabled={recoveryBusy} className="w-full rounded-xl bg-slate-900 px-4 py-2.5 font-extrabold text-white disabled:opacity-60">{recoveryBusy ? 'Menyimpan...' : 'Simpan Password Baru'}</button>
+            </form>
+          </section>
+        </div>
+      )}
+
       {/* ==================================================================== */}
       {/* FLOATING HEADS-UP PWA PUSH NOTIFICATION BANNER (LOCKSCREEN STYLE)    */}
       {/* ==================================================================== */}
