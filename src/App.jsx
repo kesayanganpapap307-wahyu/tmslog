@@ -612,29 +612,6 @@ export default function App() {
   // ==========================================================================
   // DATA DERIVED / KPI CALCULATIONS
   // ==========================================================================
-  const activeDriverAccount = useMemo(
-    () =>
-      DRIVER_ACCOUNTS.find((d) => d.plate === selectedDriverPlate) ||
-      DRIVER_ACCOUNTS[0],
-    [selectedDriverPlate]
-  );
-
-  const driverActiveTasks = useMemo(
-    () =>
-      shipments.filter(
-        (s) => s.plateNumber === selectedDriverPlate && s.stage < 6
-      ),
-    [shipments, selectedDriverPlate]
-  );
-
-  const driverCompletedTasks = useMemo(
-    () =>
-      shipments.filter(
-        (s) => s.plateNumber === selectedDriverPlate && s.stage === 6
-      ),
-    [shipments, selectedDriverPlate]
-  );
-
   const filteredAdminShipments = useMemo(() => {
     if (stageFilter === 'DRIVER') {
       return shipments.filter((s) => s.stage === 1 || s.stage === 3 || s.stage === 4);
