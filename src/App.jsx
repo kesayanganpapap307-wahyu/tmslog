@@ -491,6 +491,11 @@ export default function App() {
     HISTORICAL_INVOICE_ROWS
   );
   const [dbConnected, setDbConnected] = useState(false);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminUsersLoading, setAdminUsersLoading] = useState(false);
+  const [adminUsersError, setAdminUsersError] = useState('');
+  const [adminUserSubmitting, setAdminUserSubmitting] = useState(false);
+  const [adminUserForm, setAdminUserForm] = useState({ email: '', password: '' });
 
   // Form inline untuk Mode Supir (keyed by shipment.id)
   const [driverForms, setDriverForms] = useState({});
@@ -795,6 +800,51 @@ export default function App() {
     await supabase.auth.signOut();
     setDbConnected(false);
     setToast(null);
+  };
+
+  const loadAdminUsers = async () => {
+    setAdminUsersLoading(true);
+    setAdminUsersError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-users', {
+        body: { action: 'list' }
+      });
+      if (error || data?.error) {
+        setAdminUsersError(data?.error || error?.message || 'Gagal memuat akun admin.');
+        return;
+      }
+      setAdminUsers(data?.users || []);
+    } catch (error) {
+      setAdminUsersError(error.message || 'Gagal memuat akun admin.');
+    } finally {
+      setAdminUsersLoading(false);
+    }
+  };
+
+  const handleCreateAdminUser = async (e) => {
+    e.preventDefault();
+    setAdminUserSubmitting(true);
+    setAdminUsersError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-users', {
+        body: {
+          action: 'create',
+          email: adminUserForm.email.trim(),
+          password: adminUserForm.password
+        }
+      });
+      if (error || data?.error) {
+        setAdminUsersError(data?.error || error?.message || 'Gagal membuat akun admin.');
+        return;
+      }
+      setAdminUserForm({ email: '', password: '' });
+      triggerToast('Akun Admin Dibuat', `Akun ${data.user.email} berhasil dibuat.`);
+      await loadAdminUsers();
+    } catch (error) {
+      setAdminUsersError(error.message || 'Gagal membuat akun admin.');
+    } finally {
+      setAdminUserSubmitting(false);
+    }
   };
 
   const handleInstallPwa = async () => {
@@ -2071,6 +2121,20 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setAdminTab('users');
+                      loadAdminUsers();
+                    }}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      adminTab === 'users'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    User Login
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setAdminTab('invoice')}
                     className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                       adminTab === 'invoice'
@@ -2886,6 +2950,106 @@ export default function App() {
                 </table>
               </div>
             </div>
+          )}
+
+          {/* TAB USER LOGIN ADMIN */}
+          {adminTab === 'users' && (
+            <section className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 h-fit">
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Tambah User Login Admin
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 mb-4">
+                  Buat akun admin baru untuk mengakses dashboard ini. Password awal diberikan langsung kepada pengguna.
+                </p>
+                <form onSubmit={handleCreateAdminUser} className="space-y-3 text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-700 uppercase mb-1">
+                      Email Login
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="off"
+                      placeholder="admin@perusahaan.com"
+                      value={adminUserForm.email}
+                      onChange={(e) => setAdminUserForm((p) => ({ ...p, email: e.target.value }))}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 uppercase mb-1">
+                      Password Awal
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="Minimal 8 karakter"
+                      value={adminUserForm.password}
+                      onChange={(e) => setAdminUserForm((p) => ({ ...p, password: e.target.value }))}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-medium"
+                    />
+                  </div>
+                  {adminUsersError && (
+                    <p role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                      {adminUsersError}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={adminUserSubmitting}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-extrabold cursor-pointer"
+                  >
+                    {adminUserSubmitting ? 'Membuat akun...' : 'Buat Akun Admin'}
+                  </button>
+                </form>
+              </div>
+
+              <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="p-5 border-b border-slate-200 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">Daftar User Login</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Akun dengan hak akses Admin Kantor.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadAdminUsers}
+                    disabled={adminUsersLoading}
+                    className="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 disabled:opacity-60 text-xs font-bold cursor-pointer"
+                  >
+                    {adminUsersLoading ? 'Memuat...' : 'Muat Ulang'}
+                  </button>
+                </div>
+                {adminUsersLoading ? (
+                  <p className="p-8 text-center text-xs text-slate-500">Memuat akun admin...</p>
+                ) : adminUsers.length === 0 ? (
+                  <p className="p-8 text-center text-xs text-slate-500">Belum ada data akun. Klik Muat Ulang untuk memeriksa.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-slate-500 uppercase">
+                        <tr>
+                          <th className="py-3 px-4">Email</th>
+                          <th className="py-3 px-4">Dibuat</th>
+                          <th className="py-3 px-4">Login Terakhir</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {adminUsers.map((user) => (
+                          <tr key={user.id}>
+                            <td className="py-3 px-4 font-semibold text-slate-900">{user.email}</td>
+                            <td className="py-3 px-4 text-slate-600">{user.createdAt ? new Date(user.createdAt).toLocaleDateString('id-ID') : '-'}</td>
+                            <td className="py-3 px-4 text-slate-600">{user.lastSignInAt ? new Date(user.lastSignInAt).toLocaleDateString('id-ID') : 'Belum pernah'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </section>
           )}
 
           {/* TAB 3: REKAP & PREVIEW INVOICE (PT. CARITA UFUK TIMUR) */}
