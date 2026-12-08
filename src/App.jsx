@@ -523,6 +523,15 @@ export default function App() {
     ratePerKg: 185
   });
 
+  const [showDriverModal, setShowDriverModal] = useState(false);
+  const [editingDriverPlate, setEditingDriverPlate] = useState(null);
+  const [driverForm, setDriverForm] = useState({
+    plate: '',
+    name: '',
+    phone: '',
+    is_active: true
+  });
+
   const [proofModalShipment, setProofModalShipment] = useState(null);
 
   // PWA Install Prompt
@@ -656,6 +665,27 @@ export default function App() {
             setRoutes((prev) => prev.map((r) => (r.id === row.id ? row : r)));
           } else if (payload.eventType === 'DELETE') {
             setRoutes((prev) => prev.filter((r) => r.id !== payload.old.id));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'drivers' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const row = payload.new;
+            setDrivers((prev) =>
+              prev.some((d) => d.plate === row.plate) ? prev : [...prev, row]
+            );
+          } else if (payload.eventType === 'UPDATE') {
+            const row = payload.new;
+            setDrivers((prev) =>
+              prev.map((d) => (d.plate === row.plate ? row : d))
+            );
+          } else if (payload.eventType === 'DELETE') {
+            setDrivers((prev) =>
+              prev.filter((d) => d.plate !== payload.old.plate)
+            );
           }
         }
       )
@@ -1382,6 +1412,110 @@ export default function App() {
     );
   };
 
+  const openCreateDriverModal = () => {
+    setEditingDriverPlate(null);
+    setDriverForm({ plate: '', name: '', phone: '', is_active: true });
+    setShowDriverModal(true);
+  };
+
+  const openEditDriverModal = (driver) => {
+    setEditingDriverPlate(driver.plate);
+    setDriverForm({
+      plate: driver.plate,
+      name: driver.name,
+      phone: driver.phone,
+      is_active: driver.is_active !== false
+    });
+    setShowDriverModal(true);
+  };
+
+  const handleSaveDriver = async (e) => {
+    e.preventDefault();
+    const plate = driverForm.plate.trim().toUpperCase();
+    const name = driverForm.name.trim();
+    const phone = driverForm.phone.trim();
+    if (!plate || !name || !phone) return;
+
+    if (editingDriverPlate) {
+      const updated = {
+        plate: editingDriverPlate,
+        name,
+        phone,
+        is_active: Boolean(driverForm.is_active)
+      };
+      setDrivers((prev) =>
+        prev.map((d) => (d.plate === editingDriverPlate ? { ...d, ...updated } : d))
+      );
+      await supabase
+        .from('drivers')
+        .update({ name, phone, is_active: updated.is_active })
+        .eq('plate', editingDriverPlate);
+      setShowDriverModal(false);
+      setEditingDriverPlate(null);
+      triggerToast(
+        'Data Supir Diperbarui',
+        `${name} (${editingDriverPlate}) berhasil diperbarui.`
+      );
+      return;
+    }
+
+    if (drivers.some((d) => d.plate === plate)) {
+      triggerToast(
+        'No. Polisi Sudah Ada',
+        `Armada ${plate} sudah terdaftar di Master Supir.`,
+        'rose'
+      );
+      return;
+    }
+
+    const created = {
+      plate,
+      name,
+      phone,
+      is_active: Boolean(driverForm.is_active)
+    };
+    setDrivers((prev) => [...prev, created]);
+    await supabase.from('drivers').insert(created);
+    setShowDriverModal(false);
+    setDriverForm({ plate: '', name: '', phone: '', is_active: true });
+    triggerToast(
+      'Supir Baru Ditambahkan',
+      `${name} (${plate}) berhasil disimpan ke database.`
+    );
+  };
+
+  const handleDeleteDriver = async (driver) => {
+    const activeOrders = shipments.filter(
+      (s) => s.plateNumber === driver.plate && s.stage < 6
+    );
+    if (activeOrders.length > 0) {
+      triggerToast(
+        'Supir Sedang Bertugas',
+        `${driver.name} (${driver.plate}) tidak dapat dihapus karena masih memiliki ${activeOrders.length} order muatan aktif.`,
+        'rose'
+      );
+      return;
+    }
+    if (drivers.length <= 1) {
+      triggerToast(
+        'Tidak Dapat Dihapus',
+        'Minimal harus ada 1 data supir aktif.',
+        'rose'
+      );
+      return;
+    }
+    const remaining = drivers.filter((d) => d.plate !== driver.plate);
+    setDrivers(remaining);
+    await supabase.from('drivers').delete().eq('plate', driver.plate);
+    if (newOrderForm.plateNumber === driver.plate && remaining[0]) {
+      setNewOrderForm((prev) => ({ ...prev, plateNumber: remaining[0].plate }));
+    }
+    triggerToast(
+      'Data Supir Dihapus',
+      `${driver.name} (${driver.plate}) telah dihapus.`
+    );
+  };
+
   // ==========================================================================
   // RENDER UI
   // ==========================================================================
@@ -1725,6 +1859,17 @@ export default function App() {
                     }`}
                   >
                     Master Rute & UJ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdminTab('supir')}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      adminTab === 'supir'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Master Supir ({drivers.length})
                   </button>
                   <button
                     type="button"
@@ -2333,6 +2478,116 @@ export default function App() {
             </div>
           )}
 
+          {/* TAB 2B: MASTER SUPIR & ARMADA */}
+          {adminTab === 'supir' && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Master Supir & Armada
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Data armada dan supir yang tersinkronisasi dengan tabel{' '}
+                    <span className="font-mono font-semibold">drivers</span> di Supabase.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateDriverModal}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Icon name="plus" className="w-4 h-4" />
+                  <span>Tambah Supir</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                      <th className="py-3 px-4">No. Polisi</th>
+                      <th className="py-3 px-4">Nama Supir</th>
+                      <th className="py-3 px-4">No. HP / WhatsApp</th>
+                      <th className="py-3 px-4 text-center">Order Aktif</th>
+                      <th className="py-3 px-4 text-center">Status</th>
+                      <th className="py-3 px-4 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {drivers.map((d) => {
+                      const activeOrderCount = shipments.filter(
+                        (s) => s.plateNumber === d.plate && s.stage < 6
+                      ).length;
+                      const hasActiveOrder = activeOrderCount > 0;
+                      const isActive = d.is_active !== false;
+                      return (
+                        <tr key={d.plate} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-mono font-extrabold text-slate-900">
+                            {d.plate}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-slate-800">
+                            {d.name}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-slate-600">
+                            {d.phone}
+                          </td>
+                          <td className="py-3 px-4 text-center font-mono font-bold">
+                            {activeOrderCount > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs">
+                                {activeOrderCount} Unit
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">0</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                isActive
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {isActive ? 'Aktif' : 'Nonaktif'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditDriverModal(d)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                disabled={hasActiveOrder}
+                                onClick={() => handleDeleteDriver(d)}
+                                title={
+                                  hasActiveOrder
+                                    ? 'Tidak dapat dihapus selama masih ada order muatan aktif'
+                                    : 'Hapus data supir'
+                                }
+                                className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${
+                                  hasActiveOrder
+                                    ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer'
+                                }`}
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* TAB 3: REKAP & PREVIEW INVOICE (PT. CARITA UFUK TIMUR) */}
           {adminTab === 'invoice' && (
             <div className="space-y-4">
@@ -2793,6 +3048,118 @@ export default function App() {
       {/* ==================================================================== */}
       {/* MODAL 3: PREVIEW BUKTI STRUK TIMBANG & SURAT JALAN                   */}
       {/* ==================================================================== */}
+      {showDriverModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <h3 className="font-extrabold text-sm">
+                {editingDriverPlate
+                  ? `Edit Data Supir (${editingDriverPlate})`
+                  : 'Tambah Supir & Armada Baru'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDriverModal(false);
+                  setEditingDriverPlate(null);
+                }}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDriver} className="p-5 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  No. Polisi Armada
+                </label>
+                <input
+                  type="text"
+                  required
+                  disabled={Boolean(editingDriverPlate)}
+                  placeholder="Contoh: BG 8107 MY"
+                  value={driverForm.plate}
+                  onChange={(e) =>
+                    setDriverForm((p) => ({ ...p, plate: e.target.value }))
+                  }
+                  className={`w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase ${
+                    editingDriverPlate ? 'bg-slate-100 text-slate-500' : ''
+                  }`}
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Nama Supir
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Pak Anton"
+                  value={driverForm.name}
+                  onChange={(e) =>
+                    setDriverForm((p) => ({ ...p, name: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  No. HP / WhatsApp
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: 0812-3456-7890"
+                  value={driverForm.phone}
+                  onChange={(e) =>
+                    setDriverForm((p) => ({ ...p, phone: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-semibold"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={driverForm.is_active}
+                  onChange={(e) =>
+                    setDriverForm((p) => ({
+                      ...p,
+                      is_active: e.target.checked
+                    }))
+                  }
+                  className="rounded border-slate-300"
+                />
+                <span className="font-bold text-slate-700">
+                  Status Supir Aktif
+                </span>
+              </label>
+
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDriverModal(false);
+                    setEditingDriverPlate(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold cursor-pointer"
+                >
+                  {editingDriverPlate ? 'Simpan Perubahan' : 'Simpan Supir'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {proofModalShipment && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
