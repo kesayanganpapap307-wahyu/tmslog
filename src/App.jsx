@@ -472,7 +472,7 @@ export default function App() {
   // Auth Admin (Supabase Auth)
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -491,11 +491,12 @@ export default function App() {
     HISTORICAL_INVOICE_ROWS
   );
   const [dbConnected, setDbConnected] = useState(false);
-  const [adminUsers, setAdminUsers] = useState([]);
-  const [adminUsersLoading, setAdminUsersLoading] = useState(false);
-  const [adminUsersError, setAdminUsersError] = useState('');
-  const [adminUserSubmitting, setAdminUserSubmitting] = useState(false);
-  const [adminUserForm, setAdminUserForm] = useState({ email: '', password: '' });
+  const [driverLoginAccounts, setDriverLoginAccounts] = useState([]);
+  const [driverLoginLoading, setDriverLoginLoading] = useState(false);
+  const [driverLoginError, setDriverLoginError] = useState('');
+  const [driverLoginSubmitting, setDriverLoginSubmitting] = useState(false);
+  const [driverLoginProfile, setDriverLoginProfile] = useState(null);
+  const [driverLoginForm, setDriverLoginForm] = useState({ phone: '', password: '' });
 
   // Form inline untuk Mode Supir (keyed by shipment.id)
   const [driverForms, setDriverForms] = useState({});
@@ -597,9 +598,9 @@ export default function App() {
     };
   }, []);
 
-  // Load data awal & aktifkan Supabase Realtime setelah login
+  // Load data admin & aktifkan Supabase Realtime setelah login
   useEffect(() => {
-    if (!session) return;
+    if (!session || session.user?.app_metadata?.role !== 'admin') return;
     let active = true;
 
     const loadAllData = async () => {
@@ -773,10 +774,18 @@ export default function App() {
     setLoginError('');
     setLoginSubmitting(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: loginEmail.trim(),
-        password: loginPassword
-      });
+      const identifier = loginIdentifier.trim();
+      const credentials = identifier.includes('@')
+        ? { email: identifier, password: loginPassword }
+        : {
+            phone: identifier.startsWith('+')
+              ? identifier
+              : identifier.startsWith('0')
+                ? `+62${identifier.slice(1)}`
+                : `+${identifier}`,
+            password: loginPassword
+          };
+      const { data, error } = await supabase.auth.signInWithPassword(credentials);
       if (error) {
         setLoginError(
           error.message === 'Invalid login credentials'
@@ -785,9 +794,9 @@ export default function App() {
         );
         return;
       }
-      if (data?.user?.app_metadata?.role !== 'admin') {
+      if (!['admin', 'driver'].includes(data?.user?.app_metadata?.role)) {
         await supabase.auth.signOut();
-        setLoginError('Akun ini tidak memiliki hak akses Admin Kantor.');
+        setLoginError('Akun ini tidak memiliki hak akses aplikasi.');
         return;
       }
       setLoginPassword('');
@@ -802,48 +811,57 @@ export default function App() {
     setToast(null);
   };
 
-  const loadAdminUsers = async () => {
-    setAdminUsersLoading(true);
-    setAdminUsersError('');
+  const loadDriverLoginAccounts = async () => {
+    setDriverLoginLoading(true);
+    setDriverLoginError('');
     try {
       const { data, error } = await supabase.functions.invoke('admin-users', {
-        body: { action: 'list' }
+        body: { action: 'list-drivers' }
       });
       if (error || data?.error) {
-        setAdminUsersError(data?.error || error?.message || 'Gagal memuat akun admin.');
+        setDriverLoginError(data?.error || error?.message || 'Gagal memuat akun login sopir.');
         return;
       }
-      setAdminUsers(data?.users || []);
+      setDriverLoginAccounts(data?.users || []);
     } catch (error) {
-      setAdminUsersError(error.message || 'Gagal memuat akun admin.');
+      setDriverLoginError(error.message || 'Gagal memuat akun login sopir.');
     } finally {
-      setAdminUsersLoading(false);
+      setDriverLoginLoading(false);
     }
   };
 
-  const handleCreateAdminUser = async (e) => {
+  const openDriverLoginModal = (profile) => {
+    setDriverLoginProfile(profile);
+    setDriverLoginForm({ phone: String(profile.phone || '').replace(/\D/g, ''), password: '' });
+    setDriverLoginError('');
+  };
+
+  const handleCreateDriverLogin = async (e) => {
     e.preventDefault();
-    setAdminUserSubmitting(true);
-    setAdminUsersError('');
+    if (!driverLoginProfile) return;
+    setDriverLoginSubmitting(true);
+    setDriverLoginError('');
     try {
       const { data, error } = await supabase.functions.invoke('admin-users', {
         body: {
-          action: 'create',
-          email: adminUserForm.email.trim(),
-          password: adminUserForm.password
+          action: 'create-driver',
+          driverProfileId: driverLoginProfile.id,
+          phone: driverLoginForm.phone,
+          password: driverLoginForm.password
         }
       });
       if (error || data?.error) {
-        setAdminUsersError(data?.error || error?.message || 'Gagal membuat akun admin.');
+        setDriverLoginError(data?.error || error?.message || 'Gagal membuat login sopir.');
         return;
       }
-      setAdminUserForm({ email: '', password: '' });
-      triggerToast('Akun Admin Dibuat', `Akun ${data.user.email} berhasil dibuat.`);
-      await loadAdminUsers();
+      setDriverLoginProfile(null);
+      setDriverLoginForm({ phone: '', password: '' });
+      triggerToast('Login Sopir Dibuat', `Akun login ${data.user.phone} terhubung ke ${driverLoginProfile.name}.`);
+      await loadDriverLoginAccounts();
     } catch (error) {
-      setAdminUsersError(error.message || 'Gagal membuat akun admin.');
+      setDriverLoginError(error.message || 'Gagal membuat login sopir.');
     } finally {
-      setAdminUserSubmitting(false);
+      setDriverLoginSubmitting(false);
     }
   };
 
@@ -1771,7 +1789,7 @@ export default function App() {
     );
   }
 
-  if (!session || session.user?.app_metadata?.role !== 'admin') {
+  if (!session || !['admin', 'driver'].includes(session.user?.app_metadata?.role)) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
@@ -1781,7 +1799,7 @@ export default function App() {
             </div>
             <div>
               <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mb-1">
-                Admin Kantor
+                Admin & Supir
               </span>
               <h1 className="text-lg font-extrabold tracking-tight">
                 EPI LOGISTICS TMS
@@ -1792,10 +1810,10 @@ export default function App() {
           <form onSubmit={handleLogin} className="p-6 space-y-4">
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
-                Masuk ke Dashboard Admin
+                Masuk ke Aplikasi
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Gunakan akun Admin terdaftar untuk mengelola order, UJ, master rute, dan invoice.
+                Gunakan email admin atau nomor HP sopir beserta password.
               </p>
             </div>
 
@@ -1808,15 +1826,15 @@ export default function App() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Email Admin
+                Email Admin / No. HP Sopir
               </label>
               <input
-                type="email"
+                type="text"
                 required
-                autoComplete="email"
-                placeholder="admin.epilogistics@gmail.com"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
+                autoComplete="username"
+                placeholder="Email admin atau 081234567890"
+                value={loginIdentifier}
+                onChange={(e) => setLoginIdentifier(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
@@ -1856,7 +1874,7 @@ export default function App() {
               disabled={loginSubmitting}
               className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-extrabold text-sm transition-all cursor-pointer"
             >
-              {loginSubmitting ? 'Memproses...' : 'Masuk Dashboard Admin'}
+              {loginSubmitting ? 'Memproses...' : 'Masuk'}
             </button>
 
             {session && session.user?.app_metadata?.role !== 'admin' && (
@@ -1881,6 +1899,29 @@ export default function App() {
             )}
           </form>
         </div>
+      </div>
+    );
+  }
+
+  if (session.user.app_metadata.role === 'driver') {
+    const driverName = session.user.app_metadata.driver_name || 'Supir';
+    const driverPhone = session.user.app_metadata.phone || '';
+    return (
+      <div className="min-h-screen bg-slate-100 text-slate-800 font-sans antialiased flex items-center justify-center p-4">
+        <section className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div className="w-12 h-12 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center mb-4">
+            <Icon name="truck" className="w-6 h-6" />
+          </div>
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Login Sopir Berhasil</p>
+          <h1 className="text-xl font-extrabold text-slate-900 mt-1">Selamat datang, {driverName}</h1>
+          {driverPhone && <p className="text-sm text-slate-500 mt-1">{driverPhone}</p>}
+          <p className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+            Akun sopir sudah aktif. Halaman tugas dan operasional sopir belum tersedia di aplikasi ini.
+          </p>
+          <button type="button" onClick={handleLogout} className="mt-5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+            Keluar
+          </button>
+        </section>
       </div>
     );
   }
@@ -2110,7 +2151,10 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setAdminTab('supir')}
+                    onClick={() => {
+                      setAdminTab('supir');
+                      loadDriverLoginAccounts();
+                    }}
                     className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                       adminTab === 'supir'
                         ? 'bg-emerald-500 text-slate-950'
@@ -2118,20 +2162,6 @@ export default function App() {
                     }`}
                   >
                     Master Supir ({driverProfiles.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminTab('users');
-                      loadAdminUsers();
-                    }}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                      adminTab === 'users'
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    User Login
                   </button>
                   <button
                     type="button"
@@ -2883,6 +2913,7 @@ export default function App() {
                       <th className="py-3 px-4">No. HP</th>
                       <th className="py-3 px-4">Bank</th>
                       <th className="py-3 px-4">Rek. Bank</th>
+                      <th className="py-3 px-4 text-center">Login</th>
                       <th className="py-3 px-4 text-center">Status</th>
                       <th className="py-3 px-4 text-center">Aksi</th>
                     </tr>
@@ -2902,7 +2933,19 @@ export default function App() {
                             {s.bank_name}
                           </td>
                           <td className="py-3 px-4 font-mono font-semibold text-slate-800">
-                            {s.bank_account}
+                            {s.bank_account || '-'}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {(() => {
+                              const login = driverLoginAccounts.find((account) => account.driverProfileId === s.id);
+                              return login ? (
+                                <span className="inline-block max-w-48 truncate px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold" title={login.phone}>
+                                  {login.phone}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">Belum dibuat</span>
+                              );
+                            })()}
                           </td>
                           <td className="py-3 px-4 text-center">
                             <span
@@ -2917,6 +2960,16 @@ export default function App() {
                           </td>
                           <td className="py-3 px-4 text-center">
                             <div className="inline-flex items-center gap-1.5">
+                              {!driverLoginAccounts.some((account) => account.driverProfileId === s.id) && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDriverLoginModal(s)}
+                                  disabled={s.is_active === false || driverLoginLoading}
+                                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  Buat Login
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => openEditSupirModal(s)}
@@ -2939,7 +2992,7 @@ export default function App() {
                     {driverProfiles.length === 0 && (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           className="py-8 text-center text-xs text-slate-400"
                         >
                           Belum ada data supir. Klik &quot;Tambah Supir&quot; untuk menambahkan.
@@ -2950,106 +3003,6 @@ export default function App() {
                 </table>
               </div>
             </div>
-          )}
-
-          {/* TAB USER LOGIN ADMIN */}
-          {adminTab === 'users' && (
-            <section className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 h-fit">
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Tambah User Login Admin
-                </h2>
-                <p className="text-xs text-slate-500 mt-1 mb-4">
-                  Buat akun admin baru untuk mengakses dashboard ini. Password awal diberikan langsung kepada pengguna.
-                </p>
-                <form onSubmit={handleCreateAdminUser} className="space-y-3 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 uppercase mb-1">
-                      Email Login
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      autoComplete="off"
-                      placeholder="admin@perusahaan.com"
-                      value={adminUserForm.email}
-                      onChange={(e) => setAdminUserForm((p) => ({ ...p, email: e.target.value }))}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-medium"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 uppercase mb-1">
-                      Password Awal
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      autoComplete="new-password"
-                      placeholder="Minimal 8 karakter"
-                      value={adminUserForm.password}
-                      onChange={(e) => setAdminUserForm((p) => ({ ...p, password: e.target.value }))}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-medium"
-                    />
-                  </div>
-                  {adminUsersError && (
-                    <p role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
-                      {adminUsersError}
-                    </p>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={adminUserSubmitting}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-extrabold cursor-pointer"
-                  >
-                    {adminUserSubmitting ? 'Membuat akun...' : 'Buat Akun Admin'}
-                  </button>
-                </form>
-              </div>
-
-              <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                <div className="p-5 border-b border-slate-200 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900">Daftar User Login</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Akun dengan hak akses Admin Kantor.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={loadAdminUsers}
-                    disabled={adminUsersLoading}
-                    className="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 disabled:opacity-60 text-xs font-bold cursor-pointer"
-                  >
-                    {adminUsersLoading ? 'Memuat...' : 'Muat Ulang'}
-                  </button>
-                </div>
-                {adminUsersLoading ? (
-                  <p className="p-8 text-center text-xs text-slate-500">Memuat akun admin...</p>
-                ) : adminUsers.length === 0 ? (
-                  <p className="p-8 text-center text-xs text-slate-500">Belum ada data akun. Klik Muat Ulang untuk memeriksa.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-500 uppercase">
-                        <tr>
-                          <th className="py-3 px-4">Email</th>
-                          <th className="py-3 px-4">Dibuat</th>
-                          <th className="py-3 px-4">Login Terakhir</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {adminUsers.map((user) => (
-                          <tr key={user.id}>
-                            <td className="py-3 px-4 font-semibold text-slate-900">{user.email}</td>
-                            <td className="py-3 px-4 text-slate-600">{user.createdAt ? new Date(user.createdAt).toLocaleDateString('id-ID') : '-'}</td>
-                            <td className="py-3 px-4 text-slate-600">{user.lastSignInAt ? new Date(user.lastSignInAt).toLocaleDateString('id-ID') : 'Belum pernah'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </section>
           )}
 
           {/* TAB 3: REKAP & PREVIEW INVOICE (PT. CARITA UFUK TIMUR) */}
@@ -3683,6 +3636,38 @@ export default function App() {
                 >
                   {editingDriverPlate ? 'Simpan Perubahan' : 'Simpan Truk'}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {driverLoginProfile && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-sm">Buat Login Sopir</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">{driverLoginProfile.name} • {driverLoginProfile.phone}</p>
+              </div>
+              <button type="button" onClick={() => setDriverLoginProfile(null)} className="text-slate-400 hover:text-white cursor-pointer" aria-label="Tutup">
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateDriverLogin} className="p-5 space-y-3.5 text-xs">
+              <p className="text-slate-600">Gunakan nomor HP supir untuk login. Hanya angka yang dapat dimasukkan. Password minimal 8 karakter.</p>
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">No. HP Login</label>
+                <input type="tel" required inputMode="numeric" pattern="[0-9]{8,15}" maxLength={15} autoComplete="tel" placeholder="081234567890" value={driverLoginForm.phone} onChange={(e) => setDriverLoginForm((p) => ({ ...p, phone: e.target.value.replace(/\D/g, '').slice(0, 15) }))} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono font-medium" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">Password Awal</label>
+                <input type="password" required minLength={8} autoComplete="new-password" placeholder="Minimal 8 karakter" value={driverLoginForm.password} onChange={(e) => setDriverLoginForm((p) => ({ ...p, password: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-medium" />
+              </div>
+              {driverLoginError && <p role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">{driverLoginError}</p>}
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-200">
+                <button type="button" onClick={() => setDriverLoginProfile(null)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 cursor-pointer">Batal</button>
+                <button type="submit" disabled={driverLoginSubmitting} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-extrabold cursor-pointer">{driverLoginSubmitting ? 'Membuat login...' : 'Buat Login Sopir'}</button>
               </div>
             </form>
           </div>
