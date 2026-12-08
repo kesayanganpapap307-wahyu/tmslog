@@ -529,6 +529,7 @@ export default function App() {
     plate: '',
     name: '',
     phone: '',
+    home_origin: 'Pabrik Wood Chip Carita',
     is_active: true
   });
 
@@ -1414,7 +1415,13 @@ export default function App() {
 
   const openCreateDriverModal = () => {
     setEditingDriverPlate(null);
-    setDriverForm({ plate: '', name: '', phone: '', is_active: true });
+    setDriverForm({
+      plate: '',
+      name: '',
+      phone: '',
+      home_origin: routes[0]?.origin || 'Pabrik Wood Chip Carita',
+      is_active: true
+    });
     setShowDriverModal(true);
   };
 
@@ -1424,6 +1431,7 @@ export default function App() {
       plate: driver.plate,
       name: driver.name,
       phone: driver.phone,
+      home_origin: driver.home_origin || 'Pabrik Wood Chip Carita',
       is_active: driver.is_active !== false
     });
     setShowDriverModal(true);
@@ -1434,6 +1442,8 @@ export default function App() {
     const plate = driverForm.plate.trim().toUpperCase();
     const name = driverForm.name.trim();
     const phone = driverForm.phone.trim();
+    const homeOrigin =
+      driverForm.home_origin.trim() || 'Pabrik Wood Chip Carita';
     if (!plate || !name || !phone) return;
 
     if (editingDriverPlate) {
@@ -1441,6 +1451,7 @@ export default function App() {
         plate: editingDriverPlate,
         name,
         phone,
+        home_origin: homeOrigin,
         is_active: Boolean(driverForm.is_active)
       };
       setDrivers((prev) =>
@@ -1448,13 +1459,18 @@ export default function App() {
       );
       await supabase
         .from('drivers')
-        .update({ name, phone, is_active: updated.is_active })
+        .update({
+          name,
+          phone,
+          home_origin: homeOrigin,
+          is_active: updated.is_active
+        })
         .eq('plate', editingDriverPlate);
       setShowDriverModal(false);
       setEditingDriverPlate(null);
       triggerToast(
         'Data Supir Diperbarui',
-        `${name} (${editingDriverPlate}) berhasil diperbarui.`
+        `${name} (${editingDriverPlate} • ${homeOrigin}) berhasil diperbarui.`
       );
       return;
     }
@@ -1472,15 +1488,22 @@ export default function App() {
       plate,
       name,
       phone,
+      home_origin: homeOrigin,
       is_active: Boolean(driverForm.is_active)
     };
     setDrivers((prev) => [...prev, created]);
     await supabase.from('drivers').insert(created);
     setShowDriverModal(false);
-    setDriverForm({ plate: '', name: '', phone: '', is_active: true });
+    setDriverForm({
+      plate: '',
+      name: '',
+      phone: '',
+      home_origin: routes[0]?.origin || 'Pabrik Wood Chip Carita',
+      is_active: true
+    });
     triggerToast(
       'Supir Baru Ditambahkan',
-      `${name} (${plate}) berhasil disimpan ke database.`
+      `${name} (${plate} • ${homeOrigin}) berhasil disimpan ke database.`
     );
   };
 
@@ -2506,6 +2529,7 @@ export default function App() {
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                       <th className="py-3 px-4">No. Polisi</th>
+                      <th className="py-3 px-4">Asal Muat (Pool / Pabrik)</th>
                       <th className="py-3 px-4">Nama Supir</th>
                       <th className="py-3 px-4">No. HP / WhatsApp</th>
                       <th className="py-3 px-4 text-center">Order Aktif</th>
@@ -2524,6 +2548,9 @@ export default function App() {
                         <tr key={d.plate} className="hover:bg-slate-50">
                           <td className="py-3 px-4 font-mono font-extrabold text-slate-900">
                             {d.plate}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-emerald-700">
+                            {d.home_origin || 'Pabrik Wood Chip Carita'}
                           </td>
                           <td className="py-3 px-4 font-bold text-slate-800">
                             {d.name}
@@ -2845,7 +2872,7 @@ export default function App() {
                   >
                     {drivers.map((d) => (
                       <option key={d.plate} value={d.plate}>
-                        {d.plate} ({d.name})
+                        {d.plate} ({d.name}) — {d.home_origin || 'Pabrik Wood Chip Carita'}
                       </option>
                     ))}
                   </select>
@@ -3103,6 +3130,31 @@ export default function App() {
                   }
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
                 />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Asal Muat (Pool / Pabrik)
+                </label>
+                <input
+                  type="text"
+                  required
+                  list="driver-origin-options"
+                  placeholder="Contoh: Pabrik Wood Chip Carita"
+                  value={driverForm.home_origin}
+                  onChange={(e) =>
+                    setDriverForm((p) => ({
+                      ...p,
+                      home_origin: e.target.value
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                />
+                <datalist id="driver-origin-options">
+                  {Array.from(new Set(routes.map((r) => r.origin))).map((orig) => (
+                    <option key={orig} value={orig} />
+                  ))}
+                </datalist>
               </div>
 
               <div>
