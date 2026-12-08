@@ -485,6 +485,7 @@ export default function App() {
   // Data Master & Transaksi (Disinkronkan dengan Supabase)
   const [routes, setRoutes] = useState(INITIAL_ROUTES);
   const [drivers, setDrivers] = useState(DRIVER_ACCOUNTS);
+  const [driverProfiles, setDriverProfiles] = useState([]);
   const [shipments, setShipments] = useState(INITIAL_SHIPMENTS);
   const [historicalInvoices, setHistoricalInvoices] = useState(
     HISTORICAL_INVOICE_ROWS
@@ -530,6 +531,16 @@ export default function App() {
     name: '',
     phone: '',
     home_origin: 'Pabrik Wood Chip Carita',
+    is_active: true
+  });
+
+  const [showSupirModal, setShowSupirModal] = useState(false);
+  const [editingSupirId, setEditingSupirId] = useState(null);
+  const [supirForm, setSupirForm] = useState({
+    name: '',
+    phone: '',
+    bank_name: '',
+    bank_account: '',
     is_active: true
   });
 
@@ -587,10 +598,20 @@ export default function App() {
     let active = true;
 
     const loadAllData = async () => {
-      const [routesRes, driversRes, shipmentsRes, histRes, notifRes] =
-        await Promise.all([
+      const [
+        routesRes,
+        driversRes,
+        supirRes,
+        shipmentsRes,
+        histRes,
+        notifRes
+      ] = await Promise.all([
           supabase.from('routes').select('*').order('id', { ascending: true }),
           supabase.from('drivers').select('*').order('name', { ascending: true }),
+          supabase
+            .from('driver_profiles')
+            .select('*')
+            .order('name', { ascending: true }),
           supabase
             .from('shipments')
             .select('*')
@@ -612,6 +633,9 @@ export default function App() {
       }
       if (!driversRes.error && driversRes.data?.length) {
         setDrivers(driversRes.data);
+      }
+      if (!supirRes.error && supirRes.data) {
+        setDriverProfiles(supirRes.data);
       }
       if (!shipmentsRes.error && shipmentsRes.data) {
         setShipments(shipmentsRes.data.map(mapShipmentFromDb));
@@ -686,6 +710,27 @@ export default function App() {
           } else if (payload.eventType === 'DELETE') {
             setDrivers((prev) =>
               prev.filter((d) => d.plate !== payload.old.plate)
+            );
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'driver_profiles' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const row = payload.new;
+            setDriverProfiles((prev) =>
+              prev.some((s) => s.id === row.id) ? prev : [...prev, row]
+            );
+          } else if (payload.eventType === 'UPDATE') {
+            const row = payload.new;
+            setDriverProfiles((prev) =>
+              prev.map((s) => (s.id === row.id ? row : s))
+            );
+          } else if (payload.eventType === 'DELETE') {
+            setDriverProfiles((prev) =>
+              prev.filter((s) => s.id !== payload.old.id)
             );
           }
         }
@@ -1534,9 +1579,100 @@ export default function App() {
       setNewOrderForm((prev) => ({ ...prev, plateNumber: remaining[0].plate }));
     }
     triggerToast(
-      'Data Supir Dihapus',
+      'Data Truk Dihapus',
       `${driver.name} (${driver.plate}) telah dihapus.`
     );
+  };
+
+  const openCreateSupirModal = () => {
+    setEditingSupirId(null);
+    setSupirForm({
+      name: '',
+      phone: '',
+      bank_name: '',
+      bank_account: '',
+      is_active: true
+    });
+    setShowSupirModal(true);
+  };
+
+  const openEditSupirModal = (supir) => {
+    setEditingSupirId(supir.id);
+    setSupirForm({
+      name: supir.name,
+      phone: supir.phone,
+      bank_name: supir.bank_name,
+      bank_account: supir.bank_account,
+      is_active: supir.is_active !== false
+    });
+    setShowSupirModal(true);
+  };
+
+  const handleSaveSupir = async (e) => {
+    e.preventDefault();
+    const name = supirForm.name.trim();
+    const phone = supirForm.phone.trim();
+    const bankName = supirForm.bank_name.trim().toUpperCase();
+    const bankAccount = supirForm.bank_account.trim();
+    if (!name || !phone || !bankName || !bankAccount) return;
+
+    if (editingSupirId) {
+      const updated = {
+        name,
+        phone,
+        bank_name: bankName,
+        bank_account: bankAccount,
+        is_active: Boolean(supirForm.is_active),
+        updated_at: new Date().toISOString()
+      };
+      setDriverProfiles((prev) =>
+        prev.map((s) => (s.id === editingSupirId ? { ...s, ...updated } : s))
+      );
+      await supabase
+        .from('driver_profiles')
+        .update(updated)
+        .eq('id', editingSupirId);
+      setShowSupirModal(false);
+      setEditingSupirId(null);
+      triggerToast('Data Supir Diperbarui', `${name} berhasil diperbarui.`);
+      return;
+    }
+
+    const payload = {
+      name,
+      phone,
+      bank_name: bankName,
+      bank_account: bankAccount,
+      is_active: Boolean(supirForm.is_active)
+    };
+    const { data, error } = await supabase
+      .from('driver_profiles')
+      .insert(payload)
+      .select()
+      .single();
+
+    if (error) {
+      triggerToast('Gagal Menyimpan Supir', error.message, 'rose');
+      return;
+    }
+    setDriverProfiles((prev) =>
+      prev.some((s) => s.id === data.id) ? prev : [...prev, data]
+    );
+    setShowSupirModal(false);
+    setSupirForm({
+      name: '',
+      phone: '',
+      bank_name: '',
+      bank_account: '',
+      is_active: true
+    });
+    triggerToast('Supir Baru Ditambahkan', `${name} berhasil disimpan.`);
+  };
+
+  const handleDeleteSupir = async (supir) => {
+    setDriverProfiles((prev) => prev.filter((s) => s.id !== supir.id));
+    await supabase.from('driver_profiles').delete().eq('id', supir.id);
+    triggerToast('Data Supir Dihapus', `${supir.name} telah dihapus.`);
   };
 
   // ==========================================================================
@@ -1885,6 +2021,17 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setAdminTab('truk')}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      adminTab === 'truk'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Master Truk ({drivers.length})
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setAdminTab('supir')}
                     className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                       adminTab === 'supir'
@@ -1892,7 +2039,7 @@ export default function App() {
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    Master Supir ({drivers.length})
+                    Master Supir ({driverProfiles.length})
                   </button>
                   <button
                     type="button"
@@ -2501,17 +2648,16 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB 2B: MASTER SUPIR & ARMADA */}
-          {adminTab === 'supir' && (
+          {/* TAB 2B: MASTER TRUK & ARMADA */}
+          {adminTab === 'truk' && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    Master Supir & Armada
+                    Master Truk & Armada
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Data armada dan supir yang tersinkronisasi dengan tabel{' '}
-                    <span className="font-mono font-semibold">drivers</span> di Supabase.
+                    Data unit truk beserta asal muat pool/pabrik dan supir penanggung jawab.
                   </p>
                 </div>
                 <button
@@ -2520,7 +2666,7 @@ export default function App() {
                   className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Icon name="plus" className="w-4 h-4" />
-                  <span>Tambah Supir</span>
+                  <span>Tambah Truk</span>
                 </button>
               </div>
 
@@ -2530,7 +2676,7 @@ export default function App() {
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                       <th className="py-3 px-4">No. Polisi</th>
                       <th className="py-3 px-4">Asal Muat (Pool / Pabrik)</th>
-                      <th className="py-3 px-4">Nama Supir</th>
+                      <th className="py-3 px-4">Supir / PJ</th>
                       <th className="py-3 px-4">No. HP / WhatsApp</th>
                       <th className="py-3 px-4 text-center">Order Aktif</th>
                       <th className="py-3 px-4 text-center">Status</th>
@@ -2609,6 +2755,105 @@ export default function App() {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2C: MASTER SUPIR (NAMA, NO. HP, BANK, REK. BANK) */}
+          {adminTab === 'supir' && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Master Supir
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Data identitas supir dan rekening bank untuk pencairan Uang Jalan & dana darurat.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateSupirModal}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Icon name="plus" className="w-4 h-4" />
+                  <span>Tambah Supir</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                      <th className="py-3 px-4">Nama</th>
+                      <th className="py-3 px-4">No. HP</th>
+                      <th className="py-3 px-4">Bank</th>
+                      <th className="py-3 px-4">Rek. Bank</th>
+                      <th className="py-3 px-4 text-center">Status</th>
+                      <th className="py-3 px-4 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {driverProfiles.map((s) => {
+                      const isActive = s.is_active !== false;
+                      return (
+                        <tr key={s.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-bold text-slate-900">
+                            {s.name}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-slate-600">
+                            {s.phone}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-slate-800">
+                            {s.bank_name}
+                          </td>
+                          <td className="py-3 px-4 font-mono font-semibold text-slate-800">
+                            {s.bank_account}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                isActive
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {isActive ? 'Aktif' : 'Nonaktif'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditSupirModal(s)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSupir(s)}
+                                className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {driverProfiles.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="py-8 text-center text-xs text-slate-400"
+                        >
+                          Belum ada data supir. Klik &quot;Tambah Supir&quot; untuk menambahkan.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -3081,8 +3326,8 @@ export default function App() {
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">
                 {editingDriverPlate
-                  ? `Edit Data Supir (${editingDriverPlate})`
-                  : 'Tambah Supir & Armada Baru'}
+                  ? `Edit Data Truk (${editingDriverPlate})`
+                  : 'Tambah Truk & Armada Baru'}
               </h3>
               <button
                 type="button"
@@ -3185,10 +3430,10 @@ export default function App() {
                   }
                   className="rounded border-slate-300"
                 />
-                <span className="font-bold text-slate-700">
-                  Status Supir Aktif
-                </span>
-              </label>
+                  <span className="font-bold text-slate-700">
+                    Status Truk Aktif
+                  </span>
+                </label>
 
               <div className="pt-3 flex justify-end gap-2 border-t border-slate-200">
                 <button
@@ -3205,7 +3450,132 @@ export default function App() {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold cursor-pointer"
                 >
-                  {editingDriverPlate ? 'Simpan Perubahan' : 'Simpan Supir'}
+                  {editingDriverPlate ? 'Simpan Perubahan' : 'Simpan Truk'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showSupirModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <h3 className="font-extrabold text-sm">
+                {editingSupirId ? 'Edit Data Supir' : 'Tambah Data Supir Baru'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSupirModal(false);
+                  setEditingSupirId(null);
+                }}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSupir} className="p-5 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Nama Supir
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Pak Anton"
+                  value={supirForm.name}
+                  onChange={(e) =>
+                    setSupirForm((p) => ({ ...p, name: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  No. HP
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: 0812-3456-7890"
+                  value={supirForm.phone}
+                  onChange={(e) =>
+                    setSupirForm((p) => ({ ...p, phone: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase mb-1">
+                    Bank
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: BCA / BRI / Mandiri"
+                    value={supirForm.bank_name}
+                    onChange={(e) =>
+                      setSupirForm((p) => ({ ...p, bank_name: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase mb-1">
+                    Rek. Bank
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: 4931096545"
+                    value={supirForm.bank_account}
+                    onChange={(e) =>
+                      setSupirForm((p) => ({
+                        ...p,
+                        bank_account: e.target.value
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-semibold"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={supirForm.is_active}
+                  onChange={(e) =>
+                    setSupirForm((p) => ({ ...p, is_active: e.target.checked }))
+                  }
+                  className="rounded border-slate-300"
+                />
+                <span className="font-bold text-slate-700">
+                  Status Supir Aktif
+                </span>
+              </label>
+
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSupirModal(false);
+                    setEditingSupirId(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold cursor-pointer"
+                >
+                  {editingSupirId ? 'Simpan Perubahan' : 'Simpan Supir'}
                 </button>
               </div>
             </form>
