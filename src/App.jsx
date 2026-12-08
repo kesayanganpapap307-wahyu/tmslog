@@ -450,11 +450,6 @@ const formatNumber = (val) => Number(val || 0).toLocaleString('id-ID');
 // KOMPONEN UTAMA APLIKASI
 // ============================================================================
 export default function App() {
-  // Peran aktif: 'admin' atau 'driver'
-  const [role, setRole] = useState('admin');
-  const [selectedDriverPlate, setSelectedDriverPlate] = useState('BG 8374 ON');
-  const [driverTab, setDriverTab] = useState('tugas'); // 'tugas' | 'riwayat'
-
   // Tab Admin: 'monitoring' | 'rute' | 'invoice'
   const [adminTab, setAdminTab] = useState('monitoring');
   const [stageFilter, setStageFilter] = useState('ALL');
@@ -605,15 +600,8 @@ export default function App() {
     setActivePushBanner(null);
     setShowNotificationLog(false);
 
-    if (notif.targetRole === 'driver') {
-      if (notif.targetPlate) setSelectedDriverPlate(notif.targetPlate);
-      setDriverTab('tugas');
-      setRole('driver');
-    } else {
-      setAdminTab('monitoring');
-      setStageFilter('ALL');
-      setRole('admin');
-    }
+    setAdminTab('monitoring');
+    setStageFilter('ALL');
   };
 
   const unreadCount = useMemo(
@@ -940,29 +928,14 @@ export default function App() {
       'rose'
     );
 
-    if (role === 'admin') {
-      dispatchPushNotification({
-        targetRole: 'driver',
-        targetPlate: plate,
-        targetLabel: `Push ke HP Supir: ${driverName} (${plate})`,
-        title: `Kendala Dicatat Admin — ${newIncident.category}`,
-        message: `Laporan di ${newIncident.location} telah dicatat Admin Kantor.`,
-        category: 'EMERGENCY'
-      });
-    } else {
-      dispatchPushNotification({
-        targetRole: 'admin',
-        targetPlate: plate,
-        targetLabel: 'ALERT DARURAT → Push ke Admin & Kasir',
-        title: `DARURAT: ${newIncident.category} (${plate})`,
-        message: `${driverName} melapor di ${newIncident.location}. ${
-          costAmount > 0
-            ? `Pengajuan dana darurat: ${formatRupiah(costAmount)}.`
-            : 'Laporan delay perjalanan tanpa biaya.'
-        }`,
-        category: 'EMERGENCY'
-      });
-    }
+    dispatchPushNotification({
+      targetRole: 'driver',
+      targetPlate: plate,
+      targetLabel: `Push ke HP Supir: ${driverName} (${plate})`,
+      title: `Kendala Dicatat Admin — ${newIncident.category}`,
+      message: `Laporan di ${newIncident.location} telah dicatat Admin Kantor.`,
+      category: 'EMERGENCY'
+    });
   };
 
   const handleApproveIncidentFund = (shipmentId) => {
@@ -1294,53 +1267,12 @@ export default function App() {
       {/* ==================================================================== */}
       <header className="bg-slate-950 text-white sticky top-0 z-40 shadow-md print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
-          {/* Segmented Role Switcher */}
+          {/* Identitas Aplikasi Admin Kantor */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex bg-slate-900 p-1 rounded-xl border border-slate-700">
-              <button
-                type="button"
-                onClick={() => setRole('admin')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                  role === 'admin'
-                    ? 'bg-emerald-500 text-slate-950 shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Icon name="building" className="w-3.5 h-3.5" />
-                <span>Mode Admin Kantor</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setRole('driver')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                  role === 'driver'
-                    ? 'bg-amber-400 text-slate-950 shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Icon name="smartphone" className="w-3.5 h-3.5" />
-                <span>Mode Supir (Mobile App)</span>
-              </button>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shadow-xs">
+              <Icon name="building" className="w-3.5 h-3.5" />
+              <span>Admin Kantor — EPI Logistics</span>
             </div>
-
-            {/* Pemilih Akun Supir saat Mode Supir aktif */}
-            {role === 'driver' && (
-              <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
-                <span className="text-[11px] text-amber-400 font-bold">Akun:</span>
-                <select
-                  value={selectedDriverPlate}
-                  onChange={(e) => setSelectedDriverPlate(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
-                >
-                  {DRIVER_ACCOUNTS.map((d) => (
-                    <option key={d.plate} value={d.plate} className="bg-slate-900">
-                      {d.name} — {d.plate}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
           </div>
 
           {/* Notification Bell & Status */}
@@ -1378,8 +1310,7 @@ export default function App() {
         </div>
 
         {/* Sub-Header Khusus Admin Kantor */}
-        {role === 'admin' && (
-          <div className="bg-slate-900">
+        <div className="bg-slate-900">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 font-extrabold flex items-center justify-center shadow-md">
@@ -1448,7 +1379,6 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
       </header>
 
       {/* ==================================================================== */}
@@ -1501,12 +1431,9 @@ export default function App() {
                 type="button"
                 onClick={() =>
                   dispatchPushNotification({
-                    targetRole: role === 'admin' ? 'driver' : 'admin',
-                    targetPlate: selectedDriverPlate,
-                    targetLabel:
-                      role === 'admin'
-                        ? `Push ke HP Supir (${selectedDriverPlate})`
-                        : 'Push ke Admin Kantor',
+                    targetRole: 'admin',
+                    targetPlate: DRIVER_ACCOUNTS[0].plate,
+                    targetLabel: 'Push ke Admin Kantor',
                     title: 'Tes Koneksi Push Notification PWA',
                     message:
                       'Notifikasi latar belakang aktif meski aplikasi sedang tidak dibuka di layar.',
@@ -1570,556 +1497,9 @@ export default function App() {
       {/* ==================================================================== */}
       {/* KONTEN UTAMA: MODE SUPIR (MOBILE APP) VS MODE ADMIN KANTOR           */}
       {/* ==================================================================== */}
-      {role === 'driver' ? (
-        <main className="py-6 px-4 flex flex-col items-center">
-          {/* Info Hak Akses Supir */}
-          <div className="w-full max-w-md mb-4 bg-white border border-slate-300 rounded-2xl p-3.5 flex items-center gap-3 shadow-xs">
-            <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-              <Icon name="shield" className="w-5 h-5" />
-            </div>
-            <div className="text-xs text-slate-600">
-              <p className="font-bold text-slate-900">
-                Aplikasi Khusus Supir (Mobile View)
-              </p>
-              <p className="mt-0.5">
-                Tarif customer & tagihan disembunyikan. Gunakan tombol merah di bawah untuk melapor kendala seperti <strong>Pecah Ban</strong>.
-              </p>
-            </div>
-          </div>
-
-          {/* Bingkai Smartphone */}
-          <div className="w-full max-w-md bg-slate-50 rounded-[2.5rem] border-[8px] border-slate-900 shadow-2xl overflow-hidden flex flex-col min-h-[700px] relative">
-            {/* Status Bar HP */}
-            <div className="bg-slate-950 text-white px-6 pt-2.5 pb-2 flex items-center justify-between text-[11px] font-semibold">
-              <span>09:41</span>
-              <div className="w-20 h-4 bg-black rounded-full" />
-              <span className="text-emerald-400 font-bold">5G • 98%</span>
-            </div>
-
-            {/* Header Profil Supir */}
-            <div className="bg-slate-900 text-white px-5 pt-2 pb-5 rounded-b-3xl shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 font-extrabold flex items-center justify-center">
-                    <Icon name="truck" className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold">
-                      EPI Driver App
-                    </span>
-                    <h2 className="text-base font-bold leading-tight">
-                      {activeDriverAccount.name}
-                    </h2>
-                    <p className="text-xs font-mono text-slate-300">
-                      Armada: {activeDriverAccount.plate}
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold">
-                  ● Online
-                </span>
-              </div>
-            </div>
-
-            {/* Isi Konten HP Supir */}
-            <div className="flex-1 p-4 space-y-4 overflow-y-auto pb-24">
-              {driverTab === 'riwayat' ? (
-                <>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Riwayat Ritase Selesai ({driverCompletedTasks.length})
-                  </h3>
-                  {driverCompletedTasks.length === 0 ? (
-                    <div className="bg-white rounded-2xl p-6 text-center border border-slate-200 text-xs text-slate-500">
-                      Belum ada ritase selesai untuk armada {activeDriverAccount.plate}.
-                    </div>
-                  ) : (
-                    driverCompletedTasks.map((t) => (
-                      <div
-                        key={t.id}
-                        className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-slate-900">
-                            {t.sjNumber || t.id}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                            ✓ Terverifikasi
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-slate-600">
-                          <span>Tujuan Bongkar:</span>
-                          <span className="font-bold text-slate-900">
-                            {t.destination} ({t.unloadDate})
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-slate-600">
-                          <span>Netto Muat → Bongkar:</span>
-                          <span className="font-mono font-bold text-slate-900">
-                            {formatNumber(t.nettoMuat)} → {formatNumber(t.nettoBongkar)} Kg
-                          </span>
-                        </div>
-                        <div className="flex justify-between pt-2 border-t border-slate-100">
-                          <span className="text-slate-500">UJ Borongan Diterima:</span>
-                          <span className="font-bold text-amber-700">
-                            {formatRupiah(t.ujSolar + t.ujSupir)}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </>
-              ) : driverActiveTasks.length === 0 ? (
-                <div className="bg-white rounded-3xl p-6 text-center border border-slate-200 shadow-xs space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-                    <Icon name="check" className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-bold text-sm text-slate-900">
-                    Semua Tugas Selesai!
-                  </h3>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    Tidak ada antrean muat aktif untuk unit{' '}
-                    <strong>{activeDriverAccount.plate}</strong>. Silakan tunggu jadwal order baru dari Admin Kantor.
-                  </p>
-                </div>
-              ) : (
-                driverActiveTasks.map((s) => {
-                  const totalUJ = s.ujSolar + s.ujSupir;
-                  const scaleForm = driverForms[s.id] || {
-                    tara: s.taraWeight || 7400,
-                    bruto: 22500,
-                    photoName: `struk_timbang_pabrik_${s.plateNumber.replace(/\s+/g, '')}.jpg`,
-                    bongkar: Math.round((s.nettoMuat || 14000) * 0.95),
-                    qcPct: 3.5,
-                    unloadPhotoName: `struk_bongkar_${s.plateNumber.replace(/\s+/g, '')}.jpg`
-                  };
-                  const liveNettoMuat = Math.max(
-                    0,
-                    (Number(scaleForm.bruto) || 0) - (Number(scaleForm.tara) || 0)
-                  );
-                  const hasActiveIncident =
-                    s.incident && s.incident.status === 'active';
-
-                  return (
-                    <div
-                      key={s.id}
-                      className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3.5"
-                    >
-                      {/* TOMBOL DARURAT / KENDALA DI JALAN (PECAH BAN / MOGOK) */}
-                      {hasActiveIncident ? (
-                        <div className="bg-rose-600 text-white rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Icon
-                                name="alert"
-                                className="w-5 h-5 text-amber-300 shrink-0"
-                              />
-                              <div>
-                                <p className="text-xs font-extrabold uppercase">
-                                  Kendala Aktif: {s.incident.category}
-                                </p>
-                                <p className="text-[11px] text-rose-100">
-                                  Lokasi: {s.incident.location}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">
-                              Darurat
-                            </span>
-                          </div>
-
-                          <div className="bg-rose-950/40 rounded-xl p-2.5 text-[11px] space-y-1">
-                            <div className="flex justify-between">
-                              <span className="text-rose-200">Penanganan:</span>
-                              <span className="font-bold">
-                                {s.incident.handlingType}
-                              </span>
-                            </div>
-                            {s.incident.costAmount > 0 && (
-                              <div className="flex justify-between">
-                                <span className="text-rose-200">Dana Darurat:</span>
-                                <span className="font-bold text-amber-300">
-                                  {formatRupiah(s.incident.costAmount)} (
-                                  {s.incident.fundStatus})
-                                </span>
-                              </div>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleResolveIncident(s.id)}
-                            className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <Icon
-                              name="check"
-                              className="w-4 h-4 text-emerald-600"
-                            />
-                            <span>Kendala Selesai & Lanjut Jalan</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openIncidentModal(s)}
-                          className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                        >
-                          <Icon
-                            name="alert"
-                            className="w-4 h-4 text-amber-200 shrink-0"
-                          />
-                          <span>Lapor Kendala di Jalan (Pecah Ban / Mogok)</span>
-                        </button>
-                      )}
-
-                      {/* Info Order */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                            Order #{s.orderCode}
-                          </span>
-                          <h4 className="font-extrabold text-sm text-slate-900 mt-1.5">
-                            {s.customer}
-                          </h4>
-                          <p className="text-xs text-slate-500">
-                            Muatan: <strong>{s.cargo}</strong> • {s.scheduleDate}
-                          </p>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white font-bold text-[11px]">
-                          Tahap {s.stage}/5
-                        </span>
-                      </div>
-
-                      {/* Rute */}
-                      <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex items-center justify-between text-xs">
-                        <div>
-                          <span className="text-[10px] text-slate-400 block">
-                            Asal Muat
-                          </span>
-                          <span className="font-bold text-slate-800">
-                            Pabrik Carita
-                          </span>
-                        </div>
-                        <Icon
-                          name="arrowRight"
-                          className="w-4 h-4 text-emerald-600"
-                        />
-                        <div className="text-right">
-                          <span className="text-[10px] text-slate-400 block">
-                            Tujuan Bongkar
-                          </span>
-                          <span className="font-extrabold text-emerald-700">
-                            {s.destination}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* TAHAP 1: PENGAJUAN UANG JALAN BORONGAN */}
-                      {s.stage === 1 && (
-                        <div className="space-y-3">
-                          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2 text-xs">
-                            <p className="font-bold text-amber-950">
-                              Rincian UJ Borongan Rute {s.destination}:
-                            </p>
-                            <div className="flex justify-between">
-                              <span className="text-amber-900/75">
-                                Jatah Solar (PP):
-                              </span>
-                              <span className="font-mono font-bold text-slate-900">
-                                {formatRupiah(s.ujSolar)}
-                              </span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-amber-900/75">
-                                Uang Jalan & Makan Supir:
-                              </span>
-                              <span className="font-mono font-bold text-slate-900">
-                                {formatRupiah(s.ujSupir)}
-                              </span>
-                            </div>
-                            <div className="flex justify-between pt-2 border-t border-amber-200 font-extrabold text-amber-950">
-                              <span>Total Pengajuan UJ:</span>
-                              <span>{formatRupiah(totalUJ)}</span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDriverRequestUJ(s.id)}
-                            className="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                          >
-                            <Icon name="wallet" className="w-4 h-4" />
-                            <span>Ajukan Uang Jalan Borongan</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* TAHAP 2: MENUNGGU APPROVAL KASIR */}
-                      {s.stage === 2 && (
-                        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-xs space-y-1.5">
-                          <div className="flex items-center gap-2 font-bold text-amber-900">
-                            <Icon
-                              name="clock"
-                              className="w-4 h-4 text-amber-600"
-                            />
-                            <span>Menunggu Pencairan UJ oleh Admin / Kasir</span>
-                          </div>
-                          <p className="text-amber-800/85 leading-relaxed">
-                            Pengajuan <strong>{formatRupiah(totalUJ)}</strong> sudah masuk ke kantor. Setelah cair, form timbang pabrik terbuka otomatis.
-                          </p>
-                        </div>
-                      )}
-
-                      {/* TAHAP 3: INPUT TIMBANG PABRIK ASAL (TARA & BRUTO) */}
-                      {s.stage === 3 && (
-                        <div className="space-y-3 text-xs">
-                          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 space-y-1">
-                            <div className="flex items-center justify-between font-bold text-blue-900">
-                              <span>✓ UJ Cair ({formatRupiah(totalUJ)})</span>
-                              <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px]">
-                                Timbang Pabrik
-                              </span>
-                            </div>
-                            <p className="text-blue-800/80">
-                              Isi berat kosong (Tara) & berat isi (Bruto) lalu unggah foto struk timbangan.
-                            </p>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <div>
-                              <label className="block font-bold text-slate-700 mb-1">
-                                Berat Kosong / Tara (Kg)
-                              </label>
-                              <input
-                                type="number"
-                                value={scaleForm.tara ?? 7400}
-                                onChange={(e) =>
-                                  updateDriverFormField(
-                                    s.id,
-                                    'tara',
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900"
-                              />
-                            </div>
-                            <div>
-                              <label className="block font-bold text-slate-700 mb-1">
-                                Berat Isi / Bruto (Kg)
-                              </label>
-                              <input
-                                type="number"
-                                value={scaleForm.bruto ?? 22500}
-                                onChange={(e) =>
-                                  updateDriverFormField(
-                                    s.id,
-                                    'bruto',
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between">
-                            <span className="font-bold text-emerald-900">
-                              Netto Muat Pabrik:
-                            </span>
-                            <span className="font-mono font-extrabold text-sm text-emerald-800">
-                              {formatNumber(liveNettoMuat)} Kg
-                            </span>
-                          </div>
-
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Foto Struk Timbang Pabrik Asal
-                            </label>
-                            <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/40">
-                              <span className="font-mono text-[11px] text-slate-700 truncate">
-                                {scaleForm.photoName}
-                              </span>
-                              <label className="text-blue-700 font-bold cursor-pointer shrink-0 ml-2 flex items-center gap-1">
-                                <Icon name="camera" className="w-3.5 h-3.5" />
-                                <span>Ganti Foto</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  onChange={(e) =>
-                                    updateDriverFormField(
-                                      s.id,
-                                      'photoName',
-                                      e.target.files?.[0]?.name ||
-                                        scaleForm.photoName
-                                    )
-                                  }
-                                />
-                              </label>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDriverSubmitOriginScale(s)}
-                            className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                          >
-                            <Icon name="send" className="w-4 h-4" />
-                            <span>Kirim Data Timbang & Mulai Jalan</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* TAHAP 4: PENGIRIMAN & TIMBANG BONGKAR TUJUAN */}
-                      {s.stage === 4 && (
-                        <div className="space-y-3 text-xs">
-                          <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 space-y-1">
-                            <div className="flex justify-between">
-                              <span className="text-indigo-900/75">
-                                No. Surat Jalan:
-                              </span>
-                              <span className="font-mono font-bold text-indigo-950">
-                                {s.sjNumber}
-                              </span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-indigo-900/75">
-                                Netto Muat Pabrik:
-                              </span>
-                              <span className="font-mono font-bold text-slate-900">
-                                {formatNumber(s.nettoMuat)} Kg
-                              </span>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Netto Bongkar Tujuan (Kg)
-                            </label>
-                            <input
-                              type="number"
-                              value={
-                                scaleForm.bongkar ??
-                                Math.round((s.nettoMuat || 14000) * 0.95)
-                              }
-                              onChange={(e) =>
-                                updateDriverFormField(
-                                  s.id,
-                                  'bongkar',
-                                  e.target.value
-                                )
-                              }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-emerald-800"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">
-                              Foto Struk Timbang Tujuan & SJ TTD
-                            </label>
-                            <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40">
-                              <span className="font-mono text-[11px] text-slate-700 truncate">
-                                {scaleForm.unloadPhotoName}
-                              </span>
-                              <label className="text-emerald-700 font-bold cursor-pointer shrink-0 ml-2 flex items-center gap-1">
-                                <Icon name="camera" className="w-3.5 h-3.5" />
-                                <span>Upload Foto</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  onChange={(e) =>
-                                    updateDriverFormField(
-                                      s.id,
-                                      'unloadPhotoName',
-                                      e.target.files?.[0]?.name ||
-                                        scaleForm.unloadPhotoName
-                                    )
-                                  }
-                                />
-                              </label>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDriverSubmitDestinationScale(s)
-                            }
-                            className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                          >
-                            <Icon name="check" className="w-4 h-4" />
-                            <span>Upload Bukti Bongkar Tujuan</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* TAHAP 5: MENUNGGU VERIFIKASI ADMIN */}
-                      {s.stage === 5 && (
-                        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs space-y-1.5">
-                          <div className="flex items-center gap-2 font-bold text-emerald-900">
-                            <Icon
-                              name="check"
-                              className="w-4 h-4 text-emerald-600"
-                            />
-                            <span>
-                              Bukti Bongkar Terkirim (
-                              {formatNumber(s.nettoBongkar)} Kg)
-                            </span>
-                          </div>
-                          <p className="text-emerald-800/85">
-                            Menunggu verifikasi Admin Kantor untuk masuk ke rekap tagihan customer.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Navigasi Bawah Smartphone */}
-            <div className="bg-white border-t border-slate-200 px-6 py-2.5 flex items-center justify-around absolute bottom-0 inset-x-0">
-              <button
-                type="button"
-                onClick={() => setDriverTab('tugas')}
-                className={`flex flex-col items-center gap-1 text-[11px] cursor-pointer ${
-                  driverTab === 'tugas'
-                    ? 'text-emerald-600 font-extrabold'
-                    : 'text-slate-400 hover:text-slate-700 font-medium'
-                }`}
-              >
-                <Icon name="clipboard" className="w-5 h-5" />
-                <span>Tugas Aktif</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDriverTab('riwayat')}
-                className={`flex flex-col items-center gap-1 text-[11px] cursor-pointer ${
-                  driverTab === 'riwayat'
-                    ? 'text-emerald-600 font-extrabold'
-                    : 'text-slate-400 hover:text-slate-700 font-medium'
-                }`}
-              >
-                <Icon name="history" className="w-5 h-5" />
-                <span>Riwayat & UJ</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setRole('admin')}
-                className="flex flex-col items-center gap-1 text-[11px] text-slate-400 hover:text-slate-700 font-medium cursor-pointer"
-              >
-                <Icon name="building" className="w-5 h-5" />
-                <span>Ke Admin</span>
-              </button>
-            </div>
-          </div>
-        </main>
-      ) : (
-        /* ================================================================== */
-        /* MODE ADMIN KANTOR (DASHBOARD WEB)                                  */
-        /* ================================================================== */
+      {/* ==================================================================== */}
+      {/* MODE ADMIN KANTOR (DASHBOARD WEB)                                    */}
+      {/* ==================================================================== */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* KPI Cards */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
@@ -2439,21 +1819,13 @@ export default function App() {
                         )}
 
                         {(s.stage === 1 || s.stage === 3 || s.stage === 4) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDriverPlate(s.plateNumber);
-                              setDriverTab('tugas');
-                              setRole('driver');
-                            }}
-                            className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
+                          <div className="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-600 font-semibold text-xs flex items-center justify-center gap-1.5">
                             <Icon
-                              name="smartphone"
+                              name="clock"
                               className="w-3.5 h-3.5 text-amber-600"
                             />
-                            <span>Buka di HP {s.driverName}</span>
-                          </button>
+                            <span>Menunggu aksi di Aplikasi Supir ({s.driverName})</span>
+                          </div>
                         )}
 
                         {(s.nettoMuat || s.nettoBongkar) && (
@@ -2774,7 +2146,6 @@ export default function App() {
             </div>
           )}
         </main>
-      )}
 
       {/* ==================================================================== */}
       {/* MODAL 1: ORDER MUAT BARU (ADMIN)                                     */}
