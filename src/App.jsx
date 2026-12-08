@@ -1,4 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import {
+  supabase,
+  mapRouteFromDb,
+  mapRouteToDb,
+  mapShipmentFromDb,
+  mapShipmentToDb,
+  mapHistoricalFromDb,
+  mapNotificationFromDb,
+  mapNotificationToDb
+} from './lib/supabase';
 
 // ============================================================================
 // KOMPONEN IKON SVG MANDIRI (Mencegah error import eksternal / layar putih)
@@ -454,9 +464,14 @@ export default function App() {
   const [adminTab, setAdminTab] = useState('monitoring');
   const [stageFilter, setStageFilter] = useState('ALL');
 
-  // Data Master & Transaksi
+  // Data Master & Transaksi (Disinkronkan dengan Supabase)
   const [routes, setRoutes] = useState(INITIAL_ROUTES);
+  const [drivers, setDrivers] = useState(DRIVER_ACCOUNTS);
   const [shipments, setShipments] = useState(INITIAL_SHIPMENTS);
+  const [historicalInvoices, setHistoricalInvoices] = useState(
+    HISTORICAL_INVOICE_ROWS
+  );
+  const [dbConnected, setDbConnected] = useState(false);
 
   // Form inline untuk Mode Supir (keyed by shipment.id)
   const [driverForms, setDriverForms] = useState({});
@@ -516,6 +531,121 @@ export default function App() {
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
       window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  // Load data awal & aktifkan Supabase Realtime
+  useEffect(() => {
+    let active = true;
+
+    const loadAllData = async () => {
+      const [routesRes, driversRes, shipmentsRes, histRes, notifRes] =
+        await Promise.all([
+          supabase.from('routes').select('*').order('id', { ascending: true }),
+          supabase.from('drivers').select('*').order('name', { ascending: true }),
+          supabase
+            .from('shipments')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('historical_invoices')
+            .select('*')
+            .order('id', { ascending: true }),
+          supabase
+            .from('notifications')
+            .select('*')
+            .order('created_at', { ascending: false })
+        ]);
+
+      if (!active) return;
+
+      if (!routesRes.error && routesRes.data?.length) {
+        setRoutes(routesRes.data.map(mapRouteFromDb));
+      }
+      if (!driversRes.error && driversRes.data?.length) {
+        setDrivers(driversRes.data);
+      }
+      if (!shipmentsRes.error && shipmentsRes.data) {
+        setShipments(shipmentsRes.data.map(mapShipmentFromDb));
+      }
+      if (!histRes.error && histRes.data) {
+        setHistoricalInvoices(histRes.data.map(mapHistoricalFromDb));
+      }
+      if (!notifRes.error && notifRes.data) {
+        setNotificationLogs(notifRes.data.map(mapNotificationFromDb));
+      }
+      if (!routesRes.error && !shipmentsRes.error) {
+        setDbConnected(true);
+      }
+    };
+
+    loadAllData();
+
+    const channel = supabase
+      .channel('tms-admin-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'shipments' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const row = mapShipmentFromDb(payload.new);
+            setShipments((prev) =>
+              prev.some((s) => s.id === row.id) ? prev : [row, ...prev]
+            );
+          } else if (payload.eventType === 'UPDATE') {
+            const row = mapShipmentFromDb(payload.new);
+            setShipments((prev) =>
+              prev.map((s) => (s.id === row.id ? row : s))
+            );
+          } else if (payload.eventType === 'DELETE') {
+            setShipments((prev) =>
+              prev.filter((s) => s.id !== payload.old.id)
+            );
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'routes' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const row = mapRouteFromDb(payload.new);
+            setRoutes((prev) =>
+              prev.some((r) => r.id === row.id) ? prev : [...prev, row]
+            );
+          } else if (payload.eventType === 'UPDATE') {
+            const row = mapRouteFromDb(payload.new);
+            setRoutes((prev) => prev.map((r) => (r.id === row.id ? row : r)));
+          } else if (payload.eventType === 'DELETE') {
+            setRoutes((prev) => prev.filter((r) => r.id !== payload.old.id));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'notifications' },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const row = mapNotificationFromDb(payload.new);
+            setNotificationLogs((prev) =>
+              prev.some((n) => n.id === row.id) ? prev : [row, ...prev]
+            );
+            if (row.targetRole === 'admin') {
+              setActivePushBanner(row);
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const row = mapNotificationFromDb(payload.new);
+            setNotificationLogs((prev) =>
+              prev.map((n) => (n.id === row.id ? row : n))
+            );
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
     };
   }, []);
 
@@ -591,12 +721,14 @@ export default function App() {
     if (pushBannerEnabled) {
       setActivePushBanner(newItem);
     }
+    supabase.from('notifications').insert(mapNotificationToDb(newItem));
   };
 
   const handleNotificationJump = (notif) => {
     setNotificationLogs((prev) =>
       prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
     );
+    supabase.from('notifications').update({ read: true }).eq('id', notif.id);
     setActivePushBanner(null);
     setShowNotificationLog(false);
 
@@ -633,7 +765,7 @@ export default function App() {
     );
 
     const verifiedLive = shipments.filter((s) => s.stage === 6 && s.nettoBongkar);
-    const verifiedInvoices = [...HISTORICAL_INVOICE_ROWS, ...verifiedLive];
+    const verifiedInvoices = [...historicalInvoices, ...verifiedLive];
 
     const totalNettoMuat = verifiedInvoices.reduce(
       (sum, r) => sum + (r.nettoMuat || 0),
@@ -658,7 +790,7 @@ export default function App() {
       totalSusut: Math.max(0, totalNettoMuat - totalNettoBongkar),
       totalInvoiceBill
     };
-  }, [shipments]);
+  }, [shipments, historicalInvoices]);
 
   // ==========================================================================
   // HANDLERS OPERASIONAL 5 TAHAP (SUPIR & ADMIN)
@@ -713,6 +845,14 @@ export default function App() {
         s.id === shipmentId ? { ...s, stage: 3, ujStatus: 'Dicairkan' } : s
       )
     );
+    supabase
+      .from('shipments')
+      .update({
+        stage: 3,
+        uj_status: 'Dicairkan',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', shipmentId);
 
     triggerToast(
       'Uang Jalan Dicairkan',
@@ -837,6 +977,10 @@ export default function App() {
     setShipments((prev) =>
       prev.map((s) => (s.id === shipmentId ? { ...s, stage: 6 } : s))
     );
+    supabase
+      .from('shipments')
+      .update({ stage: 6, updated_at: new Date().toISOString() })
+      .eq('id', shipmentId);
 
     triggerToast(
       'Terverifikasi Masuk Invoice',
@@ -894,6 +1038,10 @@ export default function App() {
         s.id === incidentModalShipment.id ? { ...s, incident: newIncident } : s
       )
     );
+    supabase
+      .from('shipments')
+      .update({ incident: newIncident, updated_at: new Date().toISOString() })
+      .eq('id', incidentModalShipment.id);
 
     const plate = incidentModalShipment.plateNumber;
     const driverName = incidentModalShipment.driverName;
@@ -919,16 +1067,22 @@ export default function App() {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target || !target.incident) return;
 
+    const updatedIncident = {
+      ...target.incident,
+      fundStatus: 'Dicairkan / Ditransfer'
+    };
     setShipments((prev) =>
       prev.map((s) =>
-        s.id === shipmentId && s.incident
-          ? {
-              ...s,
-              incident: { ...s.incident, fundStatus: 'Dicairkan / Ditransfer' }
-            }
-          : s
+        s.id === shipmentId && s.incident ? { ...s, incident: updatedIncident } : s
       )
     );
+    supabase
+      .from('shipments')
+      .update({
+        incident: updatedIncident,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', shipmentId);
 
     triggerToast(
       'Dana Darurat Disetujui',
@@ -951,13 +1105,23 @@ export default function App() {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target) return;
 
+    const updatedIncident = target.incident
+      ? { ...target.incident, status: 'resolved' }
+      : null;
     setShipments((prev) =>
       prev.map((s) =>
-        s.id === shipmentId && s.incident
-          ? { ...s, incident: { ...s.incident, status: 'resolved' } }
-          : s
+        s.id === shipmentId && s.incident ? { ...s, incident: updatedIncident } : s
       )
     );
+    if (updatedIncident) {
+      supabase
+        .from('shipments')
+        .update({
+          incident: updatedIncident,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', shipmentId);
+    }
 
     triggerToast(
       'Kendala Selesai',
@@ -973,11 +1137,15 @@ export default function App() {
     const route =
       routes.find((r) => r.id === newOrderForm.routeId) || routes[0];
     const driver =
-      DRIVER_ACCOUNTS.find((d) => d.plate === newOrderForm.plateNumber) ||
-      DRIVER_ACCOUNTS[0];
+      drivers.find((d) => d.plate === newOrderForm.plateNumber) || drivers[0];
 
+    const nextNum =
+      shipments.reduce((max, s) => {
+        const n = Number(String(s.id).replace(/\D+/g, '')) || 0;
+        return Math.max(max, n);
+      }, 0) + 1;
     const newItem = {
-      id: 'SHP-00' + (shipments.length + 1),
+      id: `SHP-${String(nextNum).padStart(3, '0')}`,
       orderCode: 'ORD-2026-1201',
       customer: newOrderForm.customer,
       plateNumber: driver.plate,
@@ -1006,6 +1174,7 @@ export default function App() {
     };
 
     setShipments((prev) => [newItem, ...prev]);
+    supabase.from('shipments').insert(mapShipmentToDb(newItem));
     setShowNewOrderModal(false);
     triggerToast(
       'Order Muat Baru Ditambahkan',
@@ -1065,6 +1234,10 @@ export default function App() {
       setRoutes((prev) =>
         prev.map((r) => (r.id === editingRouteId ? { ...r, ...normalized } : r))
       );
+      supabase
+        .from('routes')
+        .update(mapRouteToDb({ id: editingRouteId, ...normalized }))
+        .eq('id', editingRouteId);
       setShowNewRouteModal(false);
       setEditingRouteId(null);
       triggerToast(
@@ -1087,6 +1260,7 @@ export default function App() {
     };
 
     setRoutes((prev) => [...prev, created]);
+    supabase.from('routes').insert(mapRouteToDb(created));
     setShowNewRouteModal(false);
     setNewRouteForm({
       origin: 'Pabrik Wood Chip Carita',
@@ -1126,6 +1300,7 @@ export default function App() {
     }
     const remaining = routes.filter((r) => r.id !== route.id);
     setRoutes(remaining);
+    supabase.from('routes').delete().eq('id', route.id);
     if (newOrderForm.routeId === route.id && remaining[0]) {
       setNewOrderForm((prev) => ({ ...prev, routeId: remaining[0].id }));
     }
@@ -1255,8 +1430,14 @@ export default function App() {
           {/* Notification Bell & Status */}
           <div className="flex items-center gap-2.5">
             <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              Sinkronisasi Real-Time Aktif
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  dbConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                }`}
+              />
+              {dbConnected
+                ? 'Supabase Real-Time Aktif'
+                : 'Menghubungkan Supabase...'}
             </span>
 
             {!isStandalone && (
@@ -2194,7 +2375,7 @@ export default function App() {
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"
                   >
-                    {DRIVER_ACCOUNTS.map((d) => (
+                    {drivers.map((d) => (
                       <option key={d.plate} value={d.plate}>
                         {d.plate} ({d.name})
                       </option>
