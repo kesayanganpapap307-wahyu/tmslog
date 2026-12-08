@@ -460,6 +460,14 @@ const formatNumber = (val) => Number(val || 0).toLocaleString('id-ID');
 // KOMPONEN UTAMA APLIKASI
 // ============================================================================
 export default function App() {
+  // Auth Admin (Supabase Auth)
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+
   // Tab Admin: 'monitoring' | 'rute' | 'invoice'
   const [adminTab, setAdminTab] = useState('monitoring');
   const [stageFilter, setStageFilter] = useState('ALL');
@@ -534,8 +542,28 @@ export default function App() {
     };
   }, []);
 
-  // Load data awal & aktifkan Supabase Realtime
+  // Cek sesi login Supabase Auth
   useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session ?? null);
+      setAuthLoading(false);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        setSession(nextSession ?? null);
+        if (!nextSession) setDbConnected(false);
+      }
+    );
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load data awal & aktifkan Supabase Realtime setelah login
+  useEffect(() => {
+    if (!session) return;
     let active = true;
 
     const loadAllData = async () => {
@@ -647,7 +675,41 @@ export default function App() {
       active = false;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [session]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginSubmitting(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword
+      });
+      if (error) {
+        setLoginError(
+          error.message === 'Invalid login credentials'
+            ? 'Email atau password salah.'
+            : error.message
+        );
+        return;
+      }
+      if (data?.user?.app_metadata?.role !== 'admin') {
+        await supabase.auth.signOut();
+        setLoginError('Akun ini tidak memiliki hak akses Admin Kantor.');
+        return;
+      }
+      setLoginPassword('');
+    } finally {
+      setLoginSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setDbConnected(false);
+    setToast(null);
+  };
 
   const handleInstallPwa = async () => {
     if (deferredPrompt) {
@@ -1313,6 +1375,120 @@ export default function App() {
   // ==========================================================================
   // RENDER UI
   // ==========================================================================
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center animate-pulse">
+            <Icon name="truck" className="w-7 h-7" />
+          </div>
+          <p className="text-xs font-bold text-slate-300">
+            Memeriksa sesi Admin...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session || session.user?.app_metadata?.role !== 'admin') {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="bg-slate-900 text-white px-6 py-6 flex items-center gap-3.5 border-b border-slate-800">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shadow-md shrink-0">
+              <Icon name="truck" className="w-7 h-7" />
+            </div>
+            <div>
+              <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mb-1">
+                Admin Kantor
+              </span>
+              <h1 className="text-lg font-extrabold tracking-tight">
+                EPI LOGISTICS TMS
+              </h1>
+            </div>
+          </div>
+
+          <form onSubmit={handleLogin} className="p-6 space-y-4">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">
+                Masuk ke Dashboard Admin
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Gunakan akun Admin terdaftar untuk mengelola order, UJ, master rute, dan invoice.
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <Icon name="alert" className="w-4 h-4 shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Email Admin
+              </label>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="admin.epilogistics@gmail.com"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginSubmitting}
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-extrabold text-sm transition-all cursor-pointer"
+            >
+              {loginSubmitting ? 'Memproses...' : 'Masuk Dashboard Admin'}
+            </button>
+
+            {session && session.user?.app_metadata?.role !== 'admin' && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs cursor-pointer"
+              >
+                Keluar dari Akun Ini
+              </button>
+            )}
+
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={handleInstallPwa}
+                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Icon name="smartphone" className="w-4 h-4 text-emerald-600" />
+                <span>Install Aplikasi Admin (PWA)</span>
+              </button>
+            )}
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans antialiased">
       {/* ==================================================================== */}
@@ -1463,6 +1639,18 @@ export default function App() {
                   {unreadCount}
                 </span>
               )}
+            </button>
+
+            <span className="hidden lg:inline text-[11px] text-slate-300 font-medium">
+              {session.user.email}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-bold transition-all cursor-pointer"
+            >
+              Keluar
             </button>
           </div>
         </div>
