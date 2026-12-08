@@ -1458,12 +1458,26 @@ export default function App() {
     );
   };
 
+  const getAvailableSupirForTruck = (excludePlate = null) => {
+    const assignedNames = new Set(
+      drivers
+        .filter((d) => d.plate !== excludePlate)
+        .map((d) => d.name.trim().toLowerCase())
+    );
+    return driverProfiles.filter(
+      (s) =>
+        s.is_active !== false &&
+        !assignedNames.has(s.name.trim().toLowerCase())
+    );
+  };
+
   const openCreateDriverModal = () => {
+    const available = getAvailableSupirForTruck(null);
     setEditingDriverPlate(null);
     setDriverForm({
       plate: '',
-      name: '',
-      phone: '',
+      name: available[0]?.name || '',
+      phone: available[0]?.phone || '',
       home_origin: routes[0]?.origin || 'Pabrik Wood Chip Carita',
       is_active: true
     });
@@ -1490,6 +1504,20 @@ export default function App() {
     const homeOrigin =
       driverForm.home_origin.trim() || 'Pabrik Wood Chip Carita';
     if (!plate || !name || !phone) return;
+
+    const alreadyAssigned = drivers.some(
+      (d) =>
+        d.plate !== editingDriverPlate &&
+        d.name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (alreadyAssigned) {
+      triggerToast(
+        'Supir Sudah Memegang Truk',
+        `${name} sudah terdaftar memegang armada lain. Pilih supir yang belum memegang truk.`,
+        'rose'
+      );
+      return;
+    }
 
     if (editingDriverPlate) {
       const updated = {
@@ -3363,18 +3391,57 @@ export default function App() {
 
               <div>
                 <label className="block font-bold text-slate-700 uppercase mb-1">
-                  Nama Supir
+                  Nama Supir (Dari Master Supir)
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Pak Anton"
-                  value={driverForm.name}
-                  onChange={(e) =>
-                    setDriverForm((p) => ({ ...p, name: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
-                />
+                {(() => {
+                  const availableSupir = getAvailableSupirForTruck(
+                    editingDriverPlate
+                  );
+                  const hasLegacySelected =
+                    driverForm.name &&
+                    !availableSupir.some(
+                      (s) =>
+                        s.name.trim().toLowerCase() ===
+                        driverForm.name.trim().toLowerCase()
+                    );
+                  return (
+                    <>
+                      <select
+                        required
+                        value={driverForm.name}
+                        onChange={(e) => {
+                          const pickedName = e.target.value;
+                          const matched = driverProfiles.find(
+                            (s) => s.name === pickedName
+                          );
+                          setDriverForm((p) => ({
+                            ...p,
+                            name: pickedName,
+                            phone: matched ? matched.phone : p.phone
+                          }));
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                      >
+                        <option value="">-- Pilih Supir Tersedia --</option>
+                        {hasLegacySelected && (
+                          <option value={driverForm.name}>
+                            {driverForm.name} (Saat ini)
+                          </option>
+                        )}
+                        {availableSupir.map((s) => (
+                          <option key={s.id} value={s.name}>
+                            {s.name} — {s.phone}
+                          </option>
+                        ))}
+                      </select>
+                      {availableSupir.length === 0 && !editingDriverPlate && (
+                        <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                          Semua supir aktif di Master Supir sudah memegang truk. Tambahkan supir baru di tab Master Supir terlebih dahulu.
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               <div>
