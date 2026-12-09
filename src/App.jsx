@@ -3653,7 +3653,7 @@ export default function App() {
                 <p className="text-xs font-extrabold text-slate-800 uppercase mb-3">
                   Edit Info Pembayaran &amp; Tanda Tangan Invoice
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div>
                     <label className="block font-bold text-slate-600 mb-1">
                       Nama Bank
@@ -3693,20 +3693,6 @@ export default function App() {
                         updateInvoiceSetting('accountHolder', e.target.value)
                       }
                       placeholder="Contoh: EPI"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-600 mb-1">
-                      Tempat &amp; Tanggal
-                    </label>
-                    <input
-                      type="text"
-                      value={invoiceSettings.invoiceDatePlace}
-                      onChange={(e) =>
-                        updateInvoiceSetting('invoiceDatePlace', e.target.value)
-                      }
-                      placeholder="Contoh: Carita, 6 Desember 2026"
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
                     />
                   </div>
@@ -3882,7 +3868,14 @@ export default function App() {
                   </div>
 
                   <div className="text-right">
-                    <p>{invoiceSettings.invoiceDatePlace || '-'}</p>
+                    <p>
+                      Carita,{' '}
+                      {new Date().toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric'
+                      })}
+                    </p>
                     <p className="font-bold mt-10 border-t border-slate-400 pt-1 px-4 inline-block">
                       {invoiceSettings.signerName || '-'}
                     </p>
