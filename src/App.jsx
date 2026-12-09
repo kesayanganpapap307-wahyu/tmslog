@@ -552,6 +552,18 @@ export default function App() {
   });
 
   const [showSupirModal, setShowSupirModal] = useState(false);
+
+  const [loginUsers, setLoginUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [showUserModal, setShowUserModal] = useState(false);
+  const [userSubmitting, setUserSubmitting] = useState(false);
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
+  const [userForm, setUserForm] = useState({
+    email: '',
+    password: '',
+    role: 'driver',
+    full_name: ''
+  });
   const [editingSupirId, setEditingSupirId] = useState(null);
   const [supirForm, setSupirForm] = useState({
     name: '',
@@ -1886,6 +1898,107 @@ export default function App() {
     triggerToast('Data Supir Dihapus', `${supir.name} telah dihapus.`);
   };
 
+  const loadLoginUsers = async () => {
+    setUsersLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-users', {
+        body: { action: 'list' }
+      });
+      if (error || data?.error) {
+        triggerToast(
+          'Gagal Memuat User Login',
+          data?.error || error?.message || 'Tidak dapat mengambil daftar user.',
+          'rose'
+        );
+        return;
+      }
+      setLoginUsers(data?.users || []);
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const openCreateUserModal = () => {
+    setUserForm({
+      email: '',
+      password: '',
+      role: 'driver',
+      full_name: ''
+    });
+    setShowNewUserPassword(false);
+    setShowUserModal(true);
+  };
+
+  const handleCreateLoginUser = async (e) => {
+    e.preventDefault();
+    const email = userForm.email.trim().toLowerCase();
+    const password = userForm.password;
+    const fullName = userForm.full_name.trim();
+    if (!email || password.length < 6) {
+      triggerToast(
+        'Input Tidak Valid',
+        'Email wajib diisi dan password minimal 6 karakter.',
+        'rose'
+      );
+      return;
+    }
+
+    setUserSubmitting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-users', {
+        body: {
+          action: 'create',
+          email,
+          password,
+          role: userForm.role,
+          full_name: fullName
+        }
+      });
+      if (error || data?.error) {
+        triggerToast(
+          'Gagal Membuat User',
+          data?.error || error?.message || 'Gagal menambahkan akun login.',
+          'rose'
+        );
+        return;
+      }
+      if (data?.user) {
+        setLoginUsers((prev) => [data.user, ...prev]);
+      }
+      setShowUserModal(false);
+      triggerToast(
+        'User Login Dibuat',
+        `Akun ${email} (${userForm.role === 'admin' ? 'Admin' : 'Supir'}) siap digunakan untuk login.`
+      );
+    } finally {
+      setUserSubmitting(false);
+    }
+  };
+
+  const handleDeleteLoginUser = async (u) => {
+    if (u.id === session?.user?.id) {
+      triggerToast(
+        'Tidak Dapat Dihapus',
+        'Akun yang sedang dipakai login tidak bisa dihapus.',
+        'rose'
+      );
+      return;
+    }
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: { action: 'delete', userId: u.id }
+    });
+    if (error || data?.error) {
+      triggerToast(
+        'Gagal Menghapus User',
+        data?.error || error?.message || 'Gagal menghapus user.',
+        'rose'
+      );
+      return;
+    }
+    setLoginUsers((prev) => prev.filter((item) => item.id !== u.id));
+    triggerToast('User Login Dihapus', `Akun ${u.email} telah dihapus.`);
+  };
+
   // ==========================================================================
   // RENDER UI
   // ==========================================================================
@@ -2348,6 +2461,20 @@ export default function App() {
                     }`}
                   >
                     Rekap & Invoice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('users');
+                      loadLoginUsers();
+                    }}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      adminTab === 'users'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    User Login
                   </button>
                 </div>
 
@@ -3180,6 +3307,120 @@ export default function App() {
             </div>
           )}
 
+          {/* TAB 2D: MANAJEMEN USER LOGIN (ADMIN & SUPIR) */}
+          {adminTab === 'users' && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Manajemen User Login (Supabase Auth)
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Buat akun login baru untuk <strong>Admin Kantor</strong> maupun <strong>Aplikasi Supir</strong>.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={loadLoginUsers}
+                    disabled={usersLoading}
+                    className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {usersLoading ? 'Memuat...' : 'Refresh'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openCreateUserModal}
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Icon name="plus" className="w-4 h-4" />
+                    <span>Tambah User Login</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                      <th className="py-3 px-4">Email Login</th>
+                      <th className="py-3 px-4">Nama</th>
+                      <th className="py-3 px-4 text-center">Role Akses</th>
+                      <th className="py-3 px-4">Login Terakhir</th>
+                      <th className="py-3 px-4 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {loginUsers.map((u) => {
+                      const isSelf = u.id === session?.user?.id;
+                      const isAdminRole = u.role === 'admin';
+                      return (
+                        <tr key={u.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                            {u.email}
+                            {isSelf && (
+                              <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-sans font-bold">
+                                Anda
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-slate-700">
+                            {u.full_name || '-'}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                isAdminRole
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {isAdminRole ? 'Admin Kantor' : 'Supir'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-500 font-mono">
+                            {u.last_sign_in_at
+                              ? new Date(u.last_sign_in_at).toLocaleString('id-ID')
+                              : 'Belum pernah login'}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <button
+                              type="button"
+                              disabled={isSelf}
+                              onClick={() => handleDeleteLoginUser(u)}
+                              title={
+                                isSelf
+                                  ? 'Tidak dapat menghapus akun yang sedang login'
+                                  : 'Hapus akun login'
+                              }
+                              className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${
+                                isSelf
+                                  ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                  : 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer'
+                              }`}
+                            >
+                              Hapus
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!usersLoading && loginUsers.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 text-center text-xs text-slate-400"
+                        >
+                          Belum ada data user atau klik Refresh untuk memuat.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* TAB 3: REKAP & PREVIEW INVOICE (PT. CARITA UFUK TIMUR) */}
           {adminTab === 'invoice' && (
             <div className="space-y-4">
@@ -3967,6 +4208,150 @@ export default function App() {
                   className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold cursor-pointer"
                 >
                   {editingSupirId ? 'Simpan Perubahan' : 'Simpan Supir'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showUserModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <h3 className="font-extrabold text-sm">Tambah User Login Baru</h3>
+              <button
+                type="button"
+                onClick={() => setShowUserModal(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleCreateLoginUser}
+              className="p-5 space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Role Akses
+                </label>
+                <select
+                  value={userForm.role}
+                  onChange={(e) =>
+                    setUserForm((p) => ({ ...p, role: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"
+                >
+                  <option value="driver">Supir (Aplikasi Supir)</option>
+                  <option value="admin">Admin Kantor (Dashboard Admin)</option>
+                </select>
+              </div>
+
+              {userForm.role === 'driver' && driverProfiles.length > 0 && (
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase mb-1">
+                    Ambil Nama dari Master Supir (Opsional)
+                  </label>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      setUserForm((p) => ({ ...p, full_name: e.target.value }));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold"
+                  >
+                    <option value="">-- Pilih dari Master Supir --</option>
+                    {driverProfiles.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.name} ({s.phone})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Pak Dedi / Staff Admin"
+                  value={userForm.full_name}
+                  onChange={(e) =>
+                    setUserForm((p) => ({ ...p, full_name: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Email Login
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="contoh: supir.dedi@gmail.com"
+                  value={userForm.email}
+                  onChange={(e) =>
+                    setUserForm((p) => ({ ...p, email: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 uppercase mb-1">
+                  Password (Minimal 6 Karakter)
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewUserPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    placeholder="Minimal 6 karakter"
+                    value={userForm.password}
+                    onChange={(e) =>
+                      setUserForm((p) => ({ ...p, password: e.target.value }))
+                    }
+                    className="w-full pl-3 pr-10 py-2 rounded-xl border border-slate-300 font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewUserPassword((v) => !v)}
+                    aria-label={
+                      showNewUserPassword
+                        ? 'Sembunyikan password'
+                        : 'Lihat password'
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-500 hover:text-slate-800 cursor-pointer"
+                  >
+                    <Icon
+                      name={showNewUserPassword ? 'eyeOff' : 'eye'}
+                      className="w-4 h-4"
+                    />
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowUserModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={userSubmitting}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-extrabold cursor-pointer"
+                >
+                  {userSubmitting ? 'Menyimpan...' : 'Buat Akun Login'}
                 </button>
               </div>
             </form>
