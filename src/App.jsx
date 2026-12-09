@@ -1923,8 +1923,7 @@ export default function App() {
     const plate = driverForm.plate.trim().toUpperCase();
     const name = driverForm.name.trim();
     const phone = driverForm.phone.trim();
-    const homeOrigin =
-      driverForm.home_origin.trim() || 'Pabrik Wood Chip Carita';
+    const homeOrigin = 'Semua Wilayah';
     if (!plate || !name || !phone) return;
 
     const alreadyAssigned = drivers.some(
@@ -3337,7 +3336,7 @@ export default function App() {
                     Master Truk & Armada
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Data unit truk beserta asal muat pool/pabrik dan supir penanggung jawab.
+                    Data unit truk bebas wilayah operasi beserta supir penanggung jawab.
                   </p>
                 </div>
                 <button
@@ -3355,7 +3354,6 @@ export default function App() {
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                       <th className="py-3 px-4">No. Polisi</th>
-                      <th className="py-3 px-4">Asal Muat (Pool / Pabrik)</th>
                       <th className="py-3 px-4">Supir / PJ</th>
                       <th className="py-3 px-4">No. HP / WhatsApp</th>
                       <th className="py-3 px-4 text-center">Order Aktif</th>
@@ -3374,9 +3372,6 @@ export default function App() {
                         <tr key={d.plate} className="hover:bg-slate-50">
                           <td className="py-3 px-4 font-mono font-extrabold text-slate-900">
                             {d.plate}
-                          </td>
-                          <td className="py-3 px-4 font-semibold text-emerald-700">
-                            {d.home_origin || 'Pabrik Wood Chip Carita'}
                           </td>
                           <td className="py-3 px-4 font-bold text-slate-800">
                             {d.name}
@@ -3996,7 +3991,7 @@ export default function App() {
                 >
                   {routes.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.destination} — UJ{' '}
+                      {r.origin} → {r.destination} — UJ{' '}
                       {formatRupiah(r.solarAmount + r.driverAllowance)} (Rp{' '}
                       {r.ratePerKg}/kg)
                     </option>
@@ -4021,7 +4016,7 @@ export default function App() {
                   >
                     {drivers.map((d) => (
                       <option key={d.plate} value={d.plate}>
-                        {d.plate} ({d.name}) — {d.home_origin || 'Pabrik Wood Chip Carita'}
+                        {d.plate} ({d.name})
                       </option>
                     ))}
                   </select>
@@ -4318,31 +4313,6 @@ export default function App() {
                     </>
                   );
                 })()}
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 uppercase mb-1">
-                  Asal Muat (Pool / Pabrik)
-                </label>
-                <input
-                  type="text"
-                  required
-                  list="driver-origin-options"
-                  placeholder="Contoh: Pabrik Wood Chip Carita"
-                  value={driverForm.home_origin}
-                  onChange={(e) =>
-                    setDriverForm((p) => ({
-                      ...p,
-                      home_origin: e.target.value
-                    }))
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
-                />
-                <datalist id="driver-origin-options">
-                  {Array.from(new Set(routes.map((r) => r.origin))).map((orig) => (
-                    <option key={orig} value={orig} />
-                  ))}
-                </datalist>
               </div>
 
               <div>
