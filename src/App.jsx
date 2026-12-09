@@ -592,33 +592,45 @@ export default function App() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [pushPermission, setPushPermission] = useState(() => getPushPermission());
 
-  // Pengaturan Pembayaran & Tanda Tangan Invoice (disimpan di localStorage)
-  const [invoiceSettings, setInvoiceSettings] = useState(() => {
-    const defaults = {
-      bankName: 'BCA KCP Labuan',
-      bankAccount: '4931096545',
-      accountHolder: 'EPI',
-      invoiceDatePlace: 'Carita, 6 Desember 2026',
-      signerName: 'EPI Logistics'
-    };
-    try {
-      const saved = localStorage.getItem('epi_invoice_settings_v1');
-      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
-    } catch {
-      return defaults;
-    }
+  // Pengaturan Pembayaran & Tanda Tangan Invoice (disimpan di Supabase)
+  const [invoiceSettings, setInvoiceSettings] = useState({
+    bankName: 'BCA KCP Labuan',
+    bankAccount: '4931096545',
+    accountHolder: 'EPI',
+    signerName: 'EPI Logistics'
   });
+  const [invoiceSaving, setInvoiceSaving] = useState(false);
 
   const updateInvoiceSetting = (field, value) => {
-    setInvoiceSettings((prev) => {
-      const next = { ...prev, [field]: value };
-      try {
-        localStorage.setItem('epi_invoice_settings_v1', JSON.stringify(next));
-      } catch {
-        // Ignore storage errors
+    setInvoiceSettings((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSaveInvoiceSettings = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    setInvoiceSaving(true);
+    try {
+      const payload = {
+        id: 'default',
+        bank_name: invoiceSettings.bankName.trim() || 'BCA KCP Labuan',
+        bank_account: invoiceSettings.bankAccount.trim() || '-',
+        account_holder: invoiceSettings.accountHolder.trim() || 'EPI',
+        signer_name: invoiceSettings.signerName.trim() || 'EPI Logistics',
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabase
+        .from('invoice_settings')
+        .upsert(payload, { onConflict: 'id' });
+      if (error) {
+        triggerToast('Gagal Menyimpan Info Invoice', error.message, 'rose');
+        return;
       }
-      return next;
-    });
+      triggerToast(
+        'Info Invoice Tersimpan',
+        'Info pembayaran & penandatangan berhasil disimpan ke database.'
+      );
+    } finally {
+      setInvoiceSaving(false);
+    }
   };
 
   useEffect(() => {
@@ -676,7 +688,8 @@ export default function App() {
         supirRes,
         shipmentsRes,
         histRes,
-        notifRes
+        notifRes,
+        invSetRes
       ] = await Promise.all([
           supabase.from('routes').select('*').order('id', { ascending: true }),
           supabase.from('drivers').select('*').order('name', { ascending: true }),
@@ -695,7 +708,12 @@ export default function App() {
           supabase
             .from('notifications')
             .select('*')
-            .order('created_at', { ascending: false })
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('invoice_settings')
+            .select('*')
+            .eq('id', 'default')
+            .maybeSingle()
         ]);
 
       if (!active) return;
@@ -717,6 +735,14 @@ export default function App() {
       }
       if (!notifRes.error && notifRes.data) {
         setNotificationLogs(notifRes.data.map(mapNotificationFromDb));
+      }
+      if (!invSetRes.error && invSetRes.data) {
+        setInvoiceSettings({
+          bankName: invSetRes.data.bank_name || 'BCA KCP Labuan',
+          bankAccount: invSetRes.data.bank_account || '4931096545',
+          accountHolder: invSetRes.data.account_holder || 'EPI',
+          signerName: invSetRes.data.signer_name || 'EPI Logistics'
+        });
       }
       if (!routesRes.error && !shipmentsRes.error) {
         setDbConnected(true);
@@ -3649,10 +3675,22 @@ export default function App() {
               </div>
 
               {/* Pengaturan Info Pembayaran & Tanda Tangan Invoice (tidak ikut tercetak) */}
-              <div className="bg-white rounded-2xl p-4 border border-slate-200 print:hidden">
-                <p className="text-xs font-extrabold text-slate-800 uppercase mb-3">
-                  Edit Info Pembayaran &amp; Tanda Tangan Invoice
-                </p>
+              <form
+                onSubmit={handleSaveInvoiceSettings}
+                className="bg-white rounded-2xl p-4 border border-slate-200 print:hidden"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <p className="text-xs font-extrabold text-slate-800 uppercase">
+                    Edit Info Pembayaran &amp; Tanda Tangan Invoice
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={invoiceSaving}
+                    className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    {invoiceSaving ? 'Menyimpan...' : 'Simpan'}
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div>
                     <label className="block font-bold text-slate-600 mb-1">
@@ -3711,7 +3749,7 @@ export default function App() {
                     />
                   </div>
                 </div>
-              </div>
+              </form>
 
               <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-6 sm:p-8 max-w-5xl mx-auto">
                 <div className="flex flex-col sm:flex-row justify-between items-start border-b-2 border-slate-900 pb-5 gap-4">
