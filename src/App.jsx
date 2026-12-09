@@ -560,6 +560,7 @@ export default function App() {
   const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [userForm, setUserForm] = useState({
     email: '',
+    phone: '',
     password: '',
     role: 'driver',
     full_name: ''
@@ -1921,6 +1922,7 @@ export default function App() {
   const openCreateUserModal = () => {
     setUserForm({
       email: '',
+      phone: '',
       password: '',
       role: 'driver',
       full_name: ''
@@ -1932,12 +1934,21 @@ export default function App() {
   const handleCreateLoginUser = async (e) => {
     e.preventDefault();
     const email = userForm.email.trim().toLowerCase();
+    const phone = userForm.phone.trim();
     const password = userForm.password;
     const fullName = userForm.full_name.trim();
-    if (!email || password.length < 6) {
+    if (password.length < 6) {
+      triggerToast('Input Tidak Valid', 'Password minimal 6 karakter.', 'rose');
+      return;
+    }
+    if (userForm.role === 'admin' && !email) {
+      triggerToast('Input Tidak Valid', 'Email wajib diisi untuk Admin.', 'rose');
+      return;
+    }
+    if (userForm.role === 'driver' && !email && !phone) {
       triggerToast(
         'Input Tidak Valid',
-        'Email wajib diisi dan password minimal 6 karakter.',
+        'Untuk Supir, isi minimal No. HP atau Email.',
         'rose'
       );
       return;
@@ -1949,6 +1960,7 @@ export default function App() {
         body: {
           action: 'create',
           email,
+          phone,
           password,
           role: userForm.role,
           full_name: fullName
@@ -1968,7 +1980,9 @@ export default function App() {
       setShowUserModal(false);
       triggerToast(
         'User Login Dibuat',
-        `Akun ${email} (${userForm.role === 'admin' ? 'Admin' : 'Supir'}) siap digunakan untuk login.`
+        `Akun ${email || phone} (${
+          userForm.role === 'admin' ? 'Admin' : 'Supir'
+        }) siap digunakan untuk login.`
       );
     } finally {
       setUserSubmitting(false);
@@ -3343,7 +3357,7 @@ export default function App() {
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
-                      <th className="py-3 px-4">Email Login</th>
+                      <th className="py-3 px-4">Email / No. HP Login</th>
                       <th className="py-3 px-4">Nama</th>
                       <th className="py-3 px-4 text-center">Role Akses</th>
                       <th className="py-3 px-4">Login Terakhir</th>
@@ -3357,7 +3371,7 @@ export default function App() {
                       return (
                         <tr key={u.id} className="hover:bg-slate-50">
                           <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                            {u.email}
+                            {u.email || u.phone || '-'}
                             {isSelf && (
                               <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-sans font-bold">
                                 Anda
@@ -4258,7 +4272,14 @@ export default function App() {
                     value=""
                     onChange={(e) => {
                       if (!e.target.value) return;
-                      setUserForm((p) => ({ ...p, full_name: e.target.value }));
+                      const picked = driverProfiles.find(
+                        (s) => s.name === e.target.value
+                      );
+                      setUserForm((p) => ({
+                        ...p,
+                        full_name: e.target.value,
+                        phone: picked?.phone || p.phone
+                      }));
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold"
                   >
@@ -4288,14 +4309,36 @@ export default function App() {
                 />
               </div>
 
+              {userForm.role === 'driver' && (
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase mb-1">
+                    No. HP Login {!userForm.email.trim() ? '' : '(Opsional)'}
+                  </label>
+                  <input
+                    type="text"
+                    required={!userForm.email.trim()}
+                    placeholder="Contoh: 0812-3456-7890"
+                    value={userForm.phone}
+                    onChange={(e) =>
+                      setUserForm((p) => ({ ...p, phone: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-medium"
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="block font-bold text-slate-700 uppercase mb-1">
-                  Email Login
+                  Email Login {userForm.role === 'driver' ? '(Opsional)' : ''}
                 </label>
                 <input
                   type="email"
-                  required
-                  placeholder="contoh: supir.dedi@gmail.com"
+                  required={userForm.role === 'admin'}
+                  placeholder={
+                    userForm.role === 'driver'
+                      ? 'Opsional (boleh dikosongkan)'
+                      : 'contoh: admin@gmail.com'
+                  }
                   value={userForm.email}
                   onChange={(e) =>
                     setUserForm((p) => ({ ...p, email: e.target.value }))
