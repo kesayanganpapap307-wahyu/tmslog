@@ -358,7 +358,7 @@ const INITIAL_SHIPMENTS = [
     taraWeight: 7350,
     brutoWeight: 22300,
     nettoMuat: 14950,
-    sjNumber: 'SJ/EPI/2612/089',
+    sjNumber: 'SJ/HL/2612/089',
     loadDate: '6-Des',
     originPhoto: 'struk_timbang_pabrik_BG8702DR.jpg',
     nettoBongkar: null,
@@ -386,7 +386,7 @@ const INITIAL_SHIPMENTS = [
     taraWeight: 7400,
     brutoWeight: 22350,
     nettoMuat: 14950,
-    sjNumber: 'SJ/EPI/2612/084',
+    sjNumber: 'SJ/HL/2612/084',
     loadDate: '5-Des',
     originPhoto: 'struk_timbang_pabrik_084.jpg',
     nettoBongkar: 14094,
@@ -414,7 +414,7 @@ const INITIAL_SHIPMENTS = [
     taraWeight: 7350,
     brutoWeight: 21330,
     nettoMuat: 13980,
-    sjNumber: 'SJ/EPI/2612/085',
+    sjNumber: 'SJ/HL/2612/085',
     loadDate: '5-Des',
     originPhoto: 'struk_timbang_pabrik_085.jpg',
     nettoBongkar: 13278,
@@ -594,8 +594,8 @@ export default function App() {
   const [invoiceSettings, setInvoiceSettings] = useState({
     bankName: 'BCA KCP Labuan',
     bankAccount: '4931096545',
-    accountHolder: 'EPI',
-    signerName: 'EPI Logistics'
+    accountHolder: 'Hari Logistics',
+    signerName: 'Hari Logistics'
   });
   const [invoiceSaving, setInvoiceSaving] = useState(false);
 
@@ -611,8 +611,8 @@ export default function App() {
         id: 'default',
         bank_name: invoiceSettings.bankName.trim() || 'BCA KCP Labuan',
         bank_account: invoiceSettings.bankAccount.trim() || '-',
-        account_holder: invoiceSettings.accountHolder.trim() || 'EPI',
-        signer_name: invoiceSettings.signerName.trim() || 'EPI Logistics',
+        account_holder: invoiceSettings.accountHolder.trim() || 'Hari Logistics',
+        signer_name: invoiceSettings.signerName.trim() || 'Hari Logistics',
         updated_at: new Date().toISOString()
       };
       const { error } = await supabase
@@ -753,8 +753,8 @@ export default function App() {
         setInvoiceSettings({
           bankName: invSetRes.data.bank_name || 'BCA KCP Labuan',
           bankAccount: invSetRes.data.bank_account || '4931096545',
-          accountHolder: invSetRes.data.account_holder || 'EPI',
-          signerName: invSetRes.data.signer_name || 'EPI Logistics'
+          accountHolder: invSetRes.data.account_holder || 'Hari Logistics',
+          signerName: invSetRes.data.signer_name || 'Hari Logistics'
         });
       }
       if (!routesRes.error && !shipmentsRes.error) {
@@ -1156,7 +1156,7 @@ export default function App() {
         setDeferredPrompt(null);
         triggerToast(
           'Aplikasi Diinstall',
-          'EPI TMS sedang dipasang ke perangkat Anda.'
+          'Hari Logistics sedang dipasang ke perangkat Anda.'
         );
       }
       return;
@@ -1399,7 +1399,7 @@ export default function App() {
     }
 
     const nettoMuat = bruto - tara;
-    const sjNumber = `SJ/EPI/2612/0${Math.floor(90 + Math.random() * 9)}`;
+    const sjNumber = `SJ/HL/2612/0${Math.floor(90 + Math.random() * 9)}`;
     const originPhoto =
       form.photoName ||
       `struk_timbang_pabrik_${shipment.plateNumber.replace(/\s+/g, '')}.jpg`;
@@ -2271,7 +2271,7 @@ export default function App() {
                 Admin & Supir
               </span>
               <h1 className="text-lg font-extrabold tracking-tight">
-                EPI LOGISTICS TMS
+                HARI LOGISTICS
               </h1>
             </div>
           </div>
@@ -2488,7 +2488,7 @@ export default function App() {
                 <div className="text-xs space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-extrabold uppercase tracking-wider text-[10px] text-emerald-400">
-                      EPI LOGISTICS PWA
+                      HARI LOGISTICS PWA
                     </span>
                     <span className="text-slate-400">•</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-300">
@@ -2566,7 +2566,7 @@ export default function App() {
             <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-[11px] sm:text-xs font-extrabold shadow-xs">
               <Icon name="building" className="w-3.5 h-3.5 shrink-0" />
               <span>Admin Kantor</span>
-              <span className="hidden sm:inline">— EPI Logistics</span>
+              <span className="hidden sm:inline">— Hari Logistics</span>
             </div>
           </div>
 
@@ -2645,7 +2645,7 @@ export default function App() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="font-extrabold text-sm sm:text-base tracking-tight">
-                      EPI LOGISTICS TMS
+                      HARI LOGISTICS
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                       Wood Chip Fleet
@@ -3750,7 +3750,7 @@ export default function App() {
                       onChange={(e) =>
                         updateInvoiceSetting('accountHolder', e.target.value)
                       }
-                      placeholder="Contoh: EPI"
+                      placeholder="Contoh: Hari Logistics"
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
                     />
                   </div>
@@ -3764,7 +3764,7 @@ export default function App() {
                       onChange={(e) =>
                         updateInvoiceSetting('signerName', e.target.value)
                       }
-                      placeholder="Contoh: EPI Logistics"
+                      placeholder="Contoh: Hari Logistics"
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
                     />
                   </div>

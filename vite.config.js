@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'EPI Logistics TMS — Admin Kantor',
-        short_name: 'EPI Admin',
-        description: 'Aplikasi Admin Kantor Manajemen Transportasi & Armada EPI Logistics',
+        name: 'Hari Logistics — Admin Kantor',
+        short_name: 'Hari Logistics',
+        description: 'Aplikasi Admin Kantor Manajemen Transportasi & Armada Hari Logistics',
         theme_color: '#0f172a',
         background_color: '#f8fafc',
         display: 'standalone',

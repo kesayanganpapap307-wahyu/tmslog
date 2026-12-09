@@ -10,7 +10,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'EPI Logistics TMS',
+    title: 'Hari Logistics',
     body: 'Ada pembaruan operasional baru.',
     url: '/'
   };
@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
       vibrate: [200, 100, 200],
-      tag: 'epi-tms-push',
+      tag: 'hari-logistics-push',
       renotify: true,
       data: { url: payload.url }
     })
