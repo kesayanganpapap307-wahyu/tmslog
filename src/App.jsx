@@ -2537,7 +2537,7 @@ export default function App() {
       {/* TOAST STATUS KONFIRMASI BAWAH                                        */}
       {/* ==================================================================== */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-[105] max-w-sm bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 p-3.5 flex items-start gap-3">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[105] sm:max-w-sm bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 p-3.5 flex items-start gap-3">
           <div
             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
               toast.tone === 'rose'
@@ -2560,18 +2560,19 @@ export default function App() {
       {/* ==================================================================== */}
       {/* TOP BAR: ROLE SWITCHER (ADMIN VS SUPIR) & NOTIFICATION BELL          */}
       {/* ==================================================================== */}
-      <header className="bg-slate-950 text-white sticky top-0 z-40 shadow-md print:hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+      <header className="bg-slate-950 text-white sm:sticky top-0 z-40 shadow-md print:hidden">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-slate-800">
           {/* Identitas Aplikasi Admin Kantor */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold shadow-xs">
-              <Icon name="building" className="w-3.5 h-3.5" />
-              <span>Admin Kantor — EPI Logistics</span>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-[11px] sm:text-xs font-extrabold shadow-xs">
+              <Icon name="building" className="w-3.5 h-3.5 shrink-0" />
+              <span>Admin Kantor</span>
+              <span className="hidden sm:inline">— EPI Logistics</span>
             </div>
           </div>
 
           {/* Notification Bell & Status */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5">
             <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-slate-400">
               <span
                 className={`w-2 h-2 rounded-full ${
@@ -2587,10 +2588,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleEnablePush}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer"
               >
-                <Icon name="bell" className="w-3.5 h-3.5" />
-                <span>Aktifkan Notif</span>
+                <Icon name="bell" className="w-3.5 h-3.5 shrink-0" />
+                <span>Notif</span>
+                <span className="hidden sm:inline">HP</span>
               </button>
             )}
 
@@ -2598,20 +2600,21 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleInstallPwa}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer"
               >
-                <Icon name="smartphone" className="w-3.5 h-3.5" />
-                <span>Install App</span>
+                <Icon name="smartphone" className="w-3.5 h-3.5 shrink-0" />
+                <span>Install</span>
+                <span className="hidden sm:inline">App</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setShowNotificationLog(true)}
-              className="relative flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition-all cursor-pointer"
+              className="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-bold text-white transition-all cursor-pointer"
             >
-              <Icon name="bell" className="w-4 h-4 text-amber-400" />
-              <span>Log Push</span>
+              <Icon name="bell" className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+              <span className="hidden sm:inline">Log Push</span>
               {unreadCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
                   {unreadCount}
@@ -2626,7 +2629,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-bold transition-all cursor-pointer"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-[11px] sm:text-xs font-bold transition-all cursor-pointer"
             >
               Keluar
             </button>
@@ -2635,32 +2638,32 @@ export default function App() {
 
         {/* Sub-Header Khusus Admin Kantor */}
         <div className="bg-slate-900">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 font-extrabold flex items-center justify-center shadow-md">
-                  <Icon name="truck" className="w-6 h-6" />
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-slate-950 font-extrabold flex items-center justify-center shadow-md shrink-0">
+                  <Icon name="truck" className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-base tracking-tight">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className="font-extrabold text-sm sm:text-base tracking-tight">
                       EPI LOGISTICS TMS
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                       Wood Chip Fleet
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400">
+                  <p className="hidden sm:block text-xs text-slate-400">
                     Kontrol Order Muat, UJ Borongan, Timbangan & Invoice Customer
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full md:w-auto">
+                <div className="w-full md:w-auto flex items-center gap-1 overflow-x-auto bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs">
                   <button
                     type="button"
                     onClick={() => setAdminTab('monitoring')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       adminTab === 'monitoring'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -2671,7 +2674,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAdminTab('rute')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       adminTab === 'rute'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -2682,7 +2685,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAdminTab('truk')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       adminTab === 'truk'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -2696,7 +2699,7 @@ export default function App() {
                       setAdminTab('supir');
                       loadDriverLoginAccounts();
                     }}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       adminTab === 'supir'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -2707,7 +2710,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAdminTab('invoice')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       adminTab === 'invoice'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -2721,7 +2724,7 @@ export default function App() {
                       setAdminTab('users');
                       loadLoginUsers();
                     }}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       adminTab === 'users'
                         ? 'bg-emerald-500 text-slate-950'
                         : 'text-slate-300 hover:text-white'
@@ -2734,7 +2737,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowNewOrderModal(true)}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Icon name="plus" className="w-4 h-4" />
                   <span>Order Muat Baru</span>
@@ -2863,42 +2866,42 @@ export default function App() {
       {/* ==================================================================== */}
       {/* MODE ADMIN KANTOR (DASHBOARD WEB)                                    */}
       {/* ==================================================================== */}
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
           {/* KPI Cards */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 print:hidden">
+            <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 leading-tight">
                   Unit Order Aktif
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
-                  <Icon name="truck" className="w-4 h-4" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <Icon name="truck" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="mt-3">
-                <div className="text-2xl font-extrabold text-slate-900">
+              <div className="mt-2 sm:mt-3">
+                <div className="text-lg sm:text-2xl font-extrabold text-slate-900">
                   {kpiStats.activeOrderCount} Unit
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
                   Batch #ORD-2026-1201 • Wood Chip
                 </p>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 leading-tight">
                   Uang Jalan (UJ) Cair
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-                  <Icon name="wallet" className="w-4 h-4" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Icon name="wallet" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="mt-3">
-                <div className="text-xl font-extrabold text-slate-900">
+              <div className="mt-2 sm:mt-3">
+                <div className="text-base sm:text-xl font-extrabold text-slate-900 break-words">
                   {formatRupiah(kpiStats.totalUJOut)}
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1">
                   Dari{' '}
                   <strong className="text-amber-700">
                     {kpiStats.disbursedCount}
@@ -2908,23 +2911,23 @@ export default function App() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Netto Bongkar Terverifikasi
+            <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 leading-tight">
+                  Netto Bongkar
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                  <Icon name="scale" className="w-4 h-4" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Icon name="scale" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="mt-3">
-                <div className="text-xl font-extrabold text-slate-900">
+              <div className="mt-2 sm:mt-3">
+                <div className="text-base sm:text-xl font-extrabold text-slate-900">
                   {formatNumber(kpiStats.totalNettoBongkar)}{' '}
-                  <span className="text-sm font-semibold text-slate-500">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-500">
                     Kg
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1">
                   Susut / QC:{' '}
                   <strong className="text-rose-600">
                     {formatNumber(kpiStats.totalSusut)} Kg
@@ -2933,20 +2936,20 @@ export default function App() {
               </div>
             </div>
 
-            <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <div className="bg-slate-900 rounded-2xl p-3.5 sm:p-5 border border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400 leading-tight">
                   Total Siap Invoice
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center">
-                  <Icon name="receipt" className="w-4 h-4" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                  <Icon name="receipt" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
               </div>
-              <div className="mt-3">
-                <div className="text-xl font-extrabold text-white">
+              <div className="mt-2 sm:mt-3">
+                <div className="text-base sm:text-xl font-extrabold text-white break-words">
                   {formatRupiah(kpiStats.totalInvoiceBill)}
                 </div>
-                <p className="text-xs text-slate-300 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-300 mt-1 truncate">
                   PT. Carita Ufuk Timur •{' '}
                   <span className="text-emerald-300 font-semibold">
                     Rp 190/kg
@@ -3677,7 +3680,7 @@ export default function App() {
           {/* TAB 3: REKAP & PREVIEW INVOICE (PT. CARITA UFUK TIMUR) */}
           {adminTab === 'invoice' && (
             <div className="space-y-4">
-              <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between print:hidden">
+              <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">
                     Preview Rekap Invoice Pengiriman Wood Chip
@@ -3689,7 +3692,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shrink-0 cursor-pointer"
                 >
                   <Icon name="printer" className="w-4 h-4" />
                   <span>Cetak / Simpan PDF</span>
@@ -3951,7 +3954,7 @@ export default function App() {
       {/* ==================================================================== */}
       {showNewOrderModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">
                 Jadwalkan Order Muat Baru
@@ -4067,7 +4070,7 @@ export default function App() {
       {/* ==================================================================== */}
       {showNewRouteModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">
                 {editingRouteId
@@ -4223,7 +4226,7 @@ export default function App() {
       {/* ==================================================================== */}
       {showDriverModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">
                 {editingDriverPlate
@@ -4400,7 +4403,7 @@ export default function App() {
 
       {driverLoginProfile && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div>
                 <h3 className="font-extrabold text-sm">Buat Login Sopir</h3>
@@ -4432,7 +4435,7 @@ export default function App() {
 
       {showSupirModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">
                 {editingSupirId ? 'Edit Data Supir' : 'Tambah Data Supir Baru'}
@@ -4557,7 +4560,7 @@ export default function App() {
 
       {showUserModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-sm">Tambah User Login Baru</h3>
               <button
