@@ -563,7 +563,8 @@ export default function App() {
     phone: '',
     password: '',
     role: 'driver',
-    full_name: ''
+    full_name: '',
+    driver_profile_id: ''
   });
   const [editingSupirId, setEditingSupirId] = useState(null);
   const [supirForm, setSupirForm] = useState({
@@ -1925,7 +1926,8 @@ export default function App() {
       phone: '',
       password: '',
       role: 'driver',
-      full_name: ''
+      full_name: '',
+      driver_profile_id: ''
     });
     setShowNewUserPassword(false);
     setShowUserModal(true);
@@ -1963,7 +1965,8 @@ export default function App() {
           phone,
           password,
           role: userForm.role,
-          full_name: fullName
+          full_name: fullName,
+          driver_profile_id: userForm.driver_profile_id
         }
       });
       if (error || data?.error) {
@@ -4278,7 +4281,8 @@ export default function App() {
                       setUserForm((p) => ({
                         ...p,
                         full_name: e.target.value,
-                        phone: picked?.phone || p.phone
+                        phone: picked?.phone || p.phone,
+                        driver_profile_id: picked?.id || ''
                       }));
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold"
