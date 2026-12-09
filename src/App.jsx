@@ -1477,7 +1477,7 @@ export default function App() {
   // ==========================================================================
   // HANDLERS TAMBAH ORDER BARU & MASTER RUTE BARU
   // ==========================================================================
-  const handleCreateNewOrder = (e) => {
+  const handleCreateNewOrder = async (e) => {
     e.preventDefault();
     const route =
       routes.find((r) => r.id === newOrderForm.routeId) || routes[0];
@@ -1518,8 +1518,21 @@ export default function App() {
       incident: null
     };
 
-    setShipments((prev) => [newItem, ...prev]);
-    supabase.from('shipments').insert(mapShipmentToDb(newItem));
+    const { error } = await supabase
+      .from('shipments')
+      .insert(mapShipmentToDb(newItem));
+    if (error) {
+      triggerToast(
+        'Gagal Menyimpan Order ke Database',
+        error.message,
+        'rose'
+      );
+      return;
+    }
+
+    setShipments((prev) =>
+      prev.some((s) => s.id === newItem.id) ? prev : [newItem, ...prev]
+    );
     setShowNewOrderModal(false);
     triggerToast(
       'Order Muat Baru Ditambahkan',
