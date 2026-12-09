@@ -576,6 +576,11 @@ export default function App() {
   });
 
   const [proofModalShipment, setProofModalShipment] = useState(null);
+  const [proofUrls, setProofUrls] = useState({
+    origin: null,
+    unload: null,
+    loading: false
+  });
 
   // PWA Install Prompt
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -993,6 +998,41 @@ export default function App() {
       setDriverLoginSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    if (!proofModalShipment) {
+      setProofUrls({ origin: null, unload: null, loading: false });
+      return;
+    }
+
+    const resolveSignedUrl = async (path) => {
+      if (!path) return null;
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        return path;
+      }
+      if (!path.includes('/')) return null;
+      const { data, error } = await supabase.storage
+        .from('shipment-proofs')
+        .createSignedUrl(path, 3600);
+      if (error || !data?.signedUrl) return null;
+      return data.signedUrl;
+    };
+
+    setProofUrls({ origin: null, unload: null, loading: true });
+    Promise.all([
+      resolveSignedUrl(proofModalShipment.originPhoto),
+      resolveSignedUrl(proofModalShipment.unloadPhoto)
+    ]).then(([origin, unload]) => {
+      if (active) {
+        setProofUrls({ origin, unload, loading: false });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [proofModalShipment]);
 
   const handleInstallPwa = async () => {
     if (deferredPrompt) {
@@ -4462,8 +4502,8 @@ export default function App() {
       )}
       {proofModalShipment && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
-            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
               <h3 className="font-extrabold text-sm">
                 Dokumen Timbang & SJ — {proofModalShipment.plateNumber}
               </h3>
@@ -4475,15 +4515,15 @@ export default function App() {
                 <Icon name="x" className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
-                <div className="flex justify-between">
+            <div className="p-5 space-y-3 text-xs overflow-y-auto">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                <div className="flex justify-between gap-2">
                   <span className="text-slate-500">Nomor Surat Jalan:</span>
                   <span className="font-mono font-bold">
                     {proofModalShipment.sjNumber || '-'}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-slate-500">
                     Tara / Bruto / Netto Muat:
                   </span>
@@ -4493,15 +4533,49 @@ export default function App() {
                     {formatNumber(proofModalShipment.nettoMuat)} Kg
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">File Struk Pabrik Asal:</span>
-                  <span className="font-mono text-slate-800">
-                    {proofModalShipment.originPhoto || '-'}
-                  </span>
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 shrink-0">
+                      Struk Pabrik Asal:
+                    </span>
+                    <span className="font-mono text-slate-800 text-right break-all">
+                      {proofModalShipment.originPhoto || '-'}
+                    </span>
+                  </div>
+                  {proofUrls.loading && proofModalShipment.originPhoto && (
+                    <p className="text-[11px] text-slate-400">
+                      Memuat foto struk pabrik asal...
+                    </p>
+                  )}
+                  {proofUrls.origin && (
+                    <div className="space-y-1">
+                      <a
+                        href={proofUrls.origin}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block rounded-xl overflow-hidden border border-slate-200 bg-white"
+                      >
+                        <img
+                          src={proofUrls.origin}
+                          alt="Foto Struk Pabrik Asal"
+                          className="w-full max-h-60 object-contain bg-slate-100"
+                        />
+                      </a>
+                      <a
+                        href={proofUrls.origin}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block text-[11px] font-bold text-blue-600 hover:underline"
+                      >
+                        Buka foto ukuran penuh ↗
+                      </a>
+                    </div>
+                  )}
                 </div>
+
                 {proofModalShipment.nettoBongkar && (
                   <>
-                    <div className="flex justify-between pt-2 border-t border-slate-200">
+                    <div className="flex justify-between gap-2 pt-2 border-t border-slate-200">
                       <span className="text-slate-500">
                         Netto Bongkar Tujuan:
                       </span>
@@ -4509,13 +4583,44 @@ export default function App() {
                         {formatNumber(proofModalShipment.nettoBongkar)} Kg
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">
-                        File Struk Timbang Tujuan:
-                      </span>
-                      <span className="font-mono text-slate-800">
-                        {proofModalShipment.unloadPhoto || '-'}
-                      </span>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500 shrink-0">
+                          Struk Timbang Tujuan:
+                        </span>
+                        <span className="font-mono text-slate-800 text-right break-all">
+                          {proofModalShipment.unloadPhoto || '-'}
+                        </span>
+                      </div>
+                      {proofUrls.loading && proofModalShipment.unloadPhoto && (
+                        <p className="text-[11px] text-slate-400">
+                          Memuat foto struk timbang tujuan...
+                        </p>
+                      )}
+                      {proofUrls.unload && (
+                        <div className="space-y-1">
+                          <a
+                            href={proofUrls.unload}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block rounded-xl overflow-hidden border border-slate-200 bg-white"
+                          >
+                            <img
+                              src={proofUrls.unload}
+                              alt="Foto Struk Timbang Tujuan"
+                              className="w-full max-h-60 object-contain bg-slate-100"
+                            />
+                          </a>
+                          <a
+                            href={proofUrls.unload}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block text-[11px] font-bold text-blue-600 hover:underline"
+                          >
+                            Buka foto ukuran penuh ↗
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
