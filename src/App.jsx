@@ -592,6 +592,35 @@ export default function App() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [pushPermission, setPushPermission] = useState(() => getPushPermission());
 
+  // Pengaturan Pembayaran & Tanda Tangan Invoice (disimpan di localStorage)
+  const [invoiceSettings, setInvoiceSettings] = useState(() => {
+    const defaults = {
+      bankName: 'BCA KCP Labuan',
+      bankAccount: '4931096545',
+      accountHolder: 'EPI',
+      invoiceDatePlace: 'Carita, 6 Desember 2026',
+      signerName: 'EPI Logistics'
+    };
+    try {
+      const saved = localStorage.getItem('epi_invoice_settings_v1');
+      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
+    } catch {
+      return defaults;
+    }
+  });
+
+  const updateInvoiceSetting = (field, value) => {
+    setInvoiceSettings((prev) => {
+      const next = { ...prev, [field]: value };
+      try {
+        localStorage.setItem('epi_invoice_settings_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     const checkStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -3619,6 +3648,85 @@ export default function App() {
                 </button>
               </div>
 
+              {/* Pengaturan Info Pembayaran & Tanda Tangan Invoice (tidak ikut tercetak) */}
+              <div className="bg-white rounded-2xl p-4 border border-slate-200 print:hidden">
+                <p className="text-xs font-extrabold text-slate-800 uppercase mb-3">
+                  Edit Info Pembayaran &amp; Tanda Tangan Invoice
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">
+                      Nama Bank
+                    </label>
+                    <input
+                      type="text"
+                      value={invoiceSettings.bankName}
+                      onChange={(e) =>
+                        updateInvoiceSetting('bankName', e.target.value)
+                      }
+                      placeholder="Contoh: BCA KCP Labuan"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">
+                      No. Rekening
+                    </label>
+                    <input
+                      type="text"
+                      value={invoiceSettings.bankAccount}
+                      onChange={(e) =>
+                        updateInvoiceSetting('bankAccount', e.target.value)
+                      }
+                      placeholder="Contoh: 4931096545"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">
+                      Atas Nama
+                    </label>
+                    <input
+                      type="text"
+                      value={invoiceSettings.accountHolder}
+                      onChange={(e) =>
+                        updateInvoiceSetting('accountHolder', e.target.value)
+                      }
+                      placeholder="Contoh: EPI"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">
+                      Tempat &amp; Tanggal
+                    </label>
+                    <input
+                      type="text"
+                      value={invoiceSettings.invoiceDatePlace}
+                      onChange={(e) =>
+                        updateInvoiceSetting('invoiceDatePlace', e.target.value)
+                      }
+                      placeholder="Contoh: Carita, 6 Desember 2026"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">
+                      Nama Penandatangan
+                    </label>
+                    <input
+                      type="text"
+                      value={invoiceSettings.signerName}
+                      onChange={(e) =>
+                        updateInvoiceSetting('signerName', e.target.value)
+                      }
+                      placeholder="Contoh: EPI Logistics"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-6 sm:p-8 max-w-5xl mx-auto">
                 <div className="flex flex-col sm:flex-row justify-between items-start border-b-2 border-slate-900 pb-5 gap-4">
                   <div>
@@ -3754,26 +3862,29 @@ export default function App() {
                       <span className="text-slate-500 inline-block w-28">
                         Nama Bank
                       </span>
-                      : <strong>BCA KCP Labuan</strong>
+                      : <strong>{invoiceSettings.bankName || '-'}</strong>
                     </p>
                     <p>
                       <span className="text-slate-500 inline-block w-28">
                         No. Rekening
                       </span>
-                      : <strong className="font-mono">4931096545</strong>
+                      :{' '}
+                      <strong className="font-mono">
+                        {invoiceSettings.bankAccount || '-'}
+                      </strong>
                     </p>
                     <p>
                       <span className="text-slate-500 inline-block w-28">
                         Atas Nama
                       </span>
-                      : <strong>EPI</strong>
+                      : <strong>{invoiceSettings.accountHolder || '-'}</strong>
                     </p>
                   </div>
 
                   <div className="text-right">
-                    <p>Carita, 6 Desember 2026</p>
+                    <p>{invoiceSettings.invoiceDatePlace || '-'}</p>
                     <p className="font-bold mt-10 border-t border-slate-400 pt-1 px-4 inline-block">
-                      EPI Logistics
+                      {invoiceSettings.signerName || '-'}
                     </p>
                   </div>
                 </div>
