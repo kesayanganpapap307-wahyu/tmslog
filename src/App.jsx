@@ -4224,37 +4224,6 @@ export default function App() {
                 </div>
               </div>
 
-              {(() => {
-                const selectedActiveOrders = shipments.filter(
-                  (s) =>
-                    s.plateNumber === newOrderForm.plateNumber && s.stage < 6
-                );
-                if (selectedActiveOrders.length === 0) return null;
-                const selectedDriver = drivers.find(
-                  (d) => d.plate === newOrderForm.plateNumber
-                );
-                return (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 flex items-start gap-2">
-                    <Icon
-                      name="alert"
-                      className="w-4 h-4 text-amber-600 shrink-0 mt-0.5"
-                    />
-                    <div className="text-[11px] leading-relaxed">
-                      <p className="font-extrabold">
-                        Peringatan: Armada masih memiliki{' '}
-                        {selectedActiveOrders.length} order aktif
-                      </p>
-                      <p className="mt-0.5">
-                        <strong>{newOrderForm.plateNumber}</strong>
-                        {selectedDriver ? ` (${selectedDriver.name})` : ''} belum
-                        menyelesaikan order sebelumnya. Anda tetap bisa
-                        melanjutkan jika ini untuk jadwal ritase berikutnya.
-                      </p>
-                    </div>
-                  </div>
-                );
-              })()}
-
               <div className="pt-3 flex justify-end gap-2 border-t border-slate-200">
                 <button
                   type="button"
