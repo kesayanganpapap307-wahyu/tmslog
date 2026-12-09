@@ -9,6 +9,11 @@ import {
   mapNotificationFromDb,
   mapNotificationToDb
 } from './lib/supabase';
+import {
+  getPushPermission,
+  subscribeToWebPush,
+  sendWebPushNotification
+} from './lib/push';
 
 // ============================================================================
 // KOMPONEN IKON SVG MANDIRI (Mencegah error import eksternal / layar putih)
@@ -582,9 +587,10 @@ export default function App() {
     loading: false
   });
 
-  // PWA Install Prompt
+  // PWA Install Prompt & Web Push Permission
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [pushPermission, setPushPermission] = useState(() => getPushPermission());
 
   useEffect(() => {
     const checkStandalone =
@@ -685,6 +691,16 @@ export default function App() {
       }
       if (!routesRes.error && !shipmentsRes.error) {
         setDbConnected(true);
+      }
+      if (getPushPermission() === 'granted') {
+        subscribeToWebPush({
+          supabase,
+          userId: session.user.id,
+          role: 'admin',
+          requestPermission: false
+        }).then((res) => {
+          if (res?.ok) setPushPermission('granted');
+        });
       }
     };
 
@@ -1034,6 +1050,36 @@ export default function App() {
     };
   }, [proofModalShipment]);
 
+  const handleEnablePush = async () => {
+    if (!session?.user?.id) return;
+    const res = await subscribeToWebPush({
+      supabase,
+      userId: session.user.id,
+      role: 'admin',
+      requestPermission: true
+    });
+    const nextPerm = getPushPermission();
+    setPushPermission(nextPerm);
+    if (res.ok) {
+      triggerToast(
+        'Notifikasi Latar Belakang Aktif',
+        'Admin akan menerima notifikasi meski aplikasi sedang ditutup.'
+      );
+    } else if (nextPerm === 'denied') {
+      triggerToast(
+        'Izin Notifikasi Ditolak',
+        'Aktifkan izin Notifikasi di pengaturan browser/HP untuk situs ini.',
+        'rose'
+      );
+    } else {
+      triggerToast(
+        'Gagal Mengaktifkan Notif',
+        res.reason || 'Browser belum mendukung Web Push.',
+        'rose'
+      );
+    }
+  };
+
   const handleInstallPwa = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
@@ -1107,6 +1153,13 @@ export default function App() {
       setActivePushBanner(newItem);
     }
     await supabase.from('notifications').insert(mapNotificationToDb(newItem));
+    sendWebPushNotification({
+      supabase,
+      targetRole,
+      targetPlate,
+      title,
+      message
+    });
   };
 
   const handleNotificationJump = async (notif) => {
@@ -2452,6 +2505,17 @@ export default function App() {
                 ? 'Supabase Real-Time Aktif'
                 : 'Menghubungkan Supabase...'}
             </span>
+
+            {pushPermission !== 'granted' && pushPermission !== 'unsupported' && (
+              <button
+                type="button"
+                onClick={handleEnablePush}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
+              >
+                <Icon name="bell" className="w-3.5 h-3.5" />
+                <span>Aktifkan Notif</span>
+              </button>
+            )}
 
             {!isStandalone && (
               <button
