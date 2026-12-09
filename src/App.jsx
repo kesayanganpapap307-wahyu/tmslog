@@ -499,13 +499,11 @@ export default function App() {
   const [stageFilter, setStageFilter] = useState('ALL');
 
   // Data Master & Transaksi (Disinkronkan dengan Supabase)
-  const [routes, setRoutes] = useState(INITIAL_ROUTES);
-  const [drivers, setDrivers] = useState(DRIVER_ACCOUNTS);
+  const [routes, setRoutes] = useState([]);
+  const [drivers, setDrivers] = useState([]);
   const [driverProfiles, setDriverProfiles] = useState([]);
-  const [shipments, setShipments] = useState(INITIAL_SHIPMENTS);
-  const [historicalInvoices, setHistoricalInvoices] = useState(
-    HISTORICAL_INVOICE_ROWS
-  );
+  const [shipments, setShipments] = useState([]);
+  const [historicalInvoices, setHistoricalInvoices] = useState([]);
   const [dbConnected, setDbConnected] = useState(false);
   const [driverLoginAccounts, setDriverLoginAccounts] = useState([]);
   const [driverLoginLoading, setDriverLoginLoading] = useState(false);
@@ -521,7 +519,7 @@ export default function App() {
   const [pushBannerEnabled, setPushBannerEnabled] = useState(true);
   const [activePushBanner, setActivePushBanner] = useState(null);
   const [showNotificationLog, setShowNotificationLog] = useState(false);
-  const [notificationLogs, setNotificationLogs] = useState(INITIAL_NOTIFICATIONS);
+  const [notificationLogs, setNotificationLogs] = useState([]);
 
   // Toast kecil bawah
   const [toast, setToast] = useState(null);
@@ -718,11 +716,26 @@ export default function App() {
 
       if (!active) return;
 
-      if (!routesRes.error && routesRes.data?.length) {
-        setRoutes(routesRes.data.map(mapRouteFromDb));
+      if (!routesRes.error && routesRes.data) {
+        const mappedRoutes = routesRes.data.map(mapRouteFromDb);
+        setRoutes(mappedRoutes);
+        if (mappedRoutes[0]) {
+          setNewOrderForm((prev) =>
+            mappedRoutes.some((r) => r.id === prev.routeId)
+              ? prev
+              : { ...prev, routeId: mappedRoutes[0].id }
+          );
+        }
       }
-      if (!driversRes.error && driversRes.data?.length) {
+      if (!driversRes.error && driversRes.data) {
         setDrivers(driversRes.data);
+        if (driversRes.data[0]) {
+          setNewOrderForm((prev) =>
+            driversRes.data.some((d) => d.plate === prev.plateNumber)
+              ? prev
+              : { ...prev, plateNumber: driversRes.data[0].plate }
+          );
+        }
       }
       if (!supirRes.error && supirRes.data) {
         setDriverProfiles(supirRes.data);
@@ -1659,6 +1672,15 @@ export default function App() {
       routes.find((r) => r.id === newOrderForm.routeId) || routes[0];
     const driver =
       drivers.find((d) => d.plate === newOrderForm.plateNumber) || drivers[0];
+
+    if (!route || !driver) {
+      triggerToast(
+        'Master Data Belum Lengkap',
+        'Tambahkan minimal 1 Master Rute dan 1 Master Truk terlebih dahulu.',
+        'rose'
+      );
+      return;
+    }
 
     const nextNum =
       shipments.reduce((max, s) => {
