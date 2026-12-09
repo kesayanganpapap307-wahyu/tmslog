@@ -1035,7 +1035,7 @@ export default function App() {
     }, 3600);
   };
 
-  const dispatchPushNotification = ({
+  const dispatchPushNotification = async ({
     targetRole,
     targetPlate,
     targetLabel,
@@ -1066,14 +1066,14 @@ export default function App() {
     if (pushBannerEnabled) {
       setActivePushBanner(newItem);
     }
-    supabase.from('notifications').insert(mapNotificationToDb(newItem));
+    await supabase.from('notifications').insert(mapNotificationToDb(newItem));
   };
 
-  const handleNotificationJump = (notif) => {
+  const handleNotificationJump = async (notif) => {
     setNotificationLogs((prev) =>
       prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
     );
-    supabase.from('notifications').update({ read: true }).eq('id', notif.id);
+    await supabase.from('notifications').update({ read: true }).eq('id', notif.id);
     setActivePushBanner(null);
     setShowNotificationLog(false);
 
@@ -1181,16 +1181,11 @@ export default function App() {
   };
 
   // Tahap 2 -> 3: Admin menyetujui & mencairkan UJ
-  const handleAdminApproveUJ = (shipmentId) => {
+  const handleAdminApproveUJ = async (shipmentId) => {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target) return;
 
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipmentId ? { ...s, stage: 3, ujStatus: 'Dicairkan' } : s
-      )
-    );
-    supabase
+    const { error } = await supabase
       .from('shipments')
       .update({
         stage: 3,
@@ -1198,6 +1193,17 @@ export default function App() {
         updated_at: new Date().toISOString()
       })
       .eq('id', shipmentId);
+
+    if (error) {
+      triggerToast('Gagal Mencairkan UJ', error.message, 'rose');
+      return;
+    }
+
+    setShipments((prev) =>
+      prev.map((s) =>
+        s.id === shipmentId ? { ...s, stage: 3, ujStatus: 'Dicairkan' } : s
+      )
+    );
 
     triggerToast(
       'Uang Jalan Dicairkan',
@@ -1315,17 +1321,23 @@ export default function App() {
   };
 
   // Tahap 5 -> 6: Admin verifikasi bongkar masuk invoice
-  const handleAdminVerifyUnload = (shipmentId) => {
+  const handleAdminVerifyUnload = async (shipmentId) => {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target) return;
+
+    const { error } = await supabase
+      .from('shipments')
+      .update({ stage: 6, updated_at: new Date().toISOString() })
+      .eq('id', shipmentId);
+
+    if (error) {
+      triggerToast('Gagal Verifikasi Bongkar', error.message, 'rose');
+      return;
+    }
 
     setShipments((prev) =>
       prev.map((s) => (s.id === shipmentId ? { ...s, stage: 6 } : s))
     );
-    supabase
-      .from('shipments')
-      .update({ stage: 6, updated_at: new Date().toISOString() })
-      .eq('id', shipmentId);
 
     triggerToast(
       'Terverifikasi Masuk Invoice',
@@ -1355,7 +1367,7 @@ export default function App() {
     setIncidentModalShipment(shipment);
   };
 
-  const handleSubmitIncident = (e) => {
+  const handleSubmitIncident = async (e) => {
     e.preventDefault();
     if (!incidentModalShipment) return;
 
@@ -1378,15 +1390,21 @@ export default function App() {
         costAmount > 0 ? 'Menunggu Approval Admin' : 'Tanpa Biaya Tambahan'
     };
 
+    const { error } = await supabase
+      .from('shipments')
+      .update({ incident: newIncident, updated_at: new Date().toISOString() })
+      .eq('id', incidentModalShipment.id);
+
+    if (error) {
+      triggerToast('Gagal Menyimpan Kendala', error.message, 'rose');
+      return;
+    }
+
     setShipments((prev) =>
       prev.map((s) =>
         s.id === incidentModalShipment.id ? { ...s, incident: newIncident } : s
       )
     );
-    supabase
-      .from('shipments')
-      .update({ incident: newIncident, updated_at: new Date().toISOString() })
-      .eq('id', incidentModalShipment.id);
 
     const plate = incidentModalShipment.plateNumber;
     const driverName = incidentModalShipment.driverName;
@@ -1408,7 +1426,7 @@ export default function App() {
     });
   };
 
-  const handleApproveIncidentFund = (shipmentId) => {
+  const handleApproveIncidentFund = async (shipmentId) => {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target || !target.incident) return;
 
@@ -1416,18 +1434,24 @@ export default function App() {
       ...target.incident,
       fundStatus: 'Dicairkan / Ditransfer'
     };
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipmentId && s.incident ? { ...s, incident: updatedIncident } : s
-      )
-    );
-    supabase
+    const { error } = await supabase
       .from('shipments')
       .update({
         incident: updatedIncident,
         updated_at: new Date().toISOString()
       })
       .eq('id', shipmentId);
+
+    if (error) {
+      triggerToast('Gagal Mencairkan Dana Darurat', error.message, 'rose');
+      return;
+    }
+
+    setShipments((prev) =>
+      prev.map((s) =>
+        s.id === shipmentId && s.incident ? { ...s, incident: updatedIncident } : s
+      )
+    );
 
     triggerToast(
       'Dana Darurat Disetujui',
@@ -1446,27 +1470,31 @@ export default function App() {
     });
   };
 
-  const handleResolveIncident = (shipmentId) => {
+  const handleResolveIncident = async (shipmentId) => {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target) return;
 
     const updatedIncident = target.incident
       ? { ...target.incident, status: 'resolved' }
       : null;
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipmentId && s.incident ? { ...s, incident: updatedIncident } : s
-      )
-    );
     if (updatedIncident) {
-      supabase
+      const { error } = await supabase
         .from('shipments')
         .update({
           incident: updatedIncident,
           updated_at: new Date().toISOString()
         })
         .eq('id', shipmentId);
+      if (error) {
+        triggerToast('Gagal Menyelesaikan Kendala', error.message, 'rose');
+        return;
+      }
     }
+    setShipments((prev) =>
+      prev.map((s) =>
+        s.id === shipmentId && s.incident ? { ...s, incident: updatedIncident } : s
+      )
+    );
 
     triggerToast(
       'Kendala Selesai',
@@ -1575,7 +1603,7 @@ export default function App() {
     setShowNewRouteModal(true);
   };
 
-  const handleSaveRoute = (e) => {
+  const handleSaveRoute = async (e) => {
     e.preventDefault();
     if (!newRouteForm.destination.trim()) return;
 
@@ -1589,13 +1617,17 @@ export default function App() {
     };
 
     if (editingRouteId) {
-      setRoutes((prev) =>
-        prev.map((r) => (r.id === editingRouteId ? { ...r, ...normalized } : r))
-      );
-      supabase
+      const { error } = await supabase
         .from('routes')
         .update(mapRouteToDb({ id: editingRouteId, ...normalized }))
         .eq('id', editingRouteId);
+      if (error) {
+        triggerToast('Gagal Memperbarui Rute', error.message, 'rose');
+        return;
+      }
+      setRoutes((prev) =>
+        prev.map((r) => (r.id === editingRouteId ? { ...r, ...normalized } : r))
+      );
       setShowNewRouteModal(false);
       setEditingRouteId(null);
       triggerToast(
@@ -1617,8 +1649,14 @@ export default function App() {
       ...normalized
     };
 
+    const { error } = await supabase
+      .from('routes')
+      .insert(mapRouteToDb(created));
+    if (error) {
+      triggerToast('Gagal Menyimpan Rute', error.message, 'rose');
+      return;
+    }
     setRoutes((prev) => [...prev, created]);
-    supabase.from('routes').insert(mapRouteToDb(created));
     setShowNewRouteModal(false);
     setNewRouteForm({
       origin: 'Pabrik Wood Chip Carita',
@@ -1636,7 +1674,7 @@ export default function App() {
     );
   };
 
-  const handleDeleteRoute = (route) => {
+  const handleDeleteRoute = async (route) => {
     const activeOrders = shipments.filter(
       (s) => s.routeId === route.id && s.stage < 6
     );
@@ -1656,9 +1694,13 @@ export default function App() {
       );
       return;
     }
+    const { error } = await supabase.from('routes').delete().eq('id', route.id);
+    if (error) {
+      triggerToast('Gagal Menghapus Rute', error.message, 'rose');
+      return;
+    }
     const remaining = routes.filter((r) => r.id !== route.id);
     setRoutes(remaining);
-    supabase.from('routes').delete().eq('id', route.id);
     if (newOrderForm.routeId === route.id && remaining[0]) {
       setNewOrderForm((prev) => ({ ...prev, routeId: remaining[0].id }));
     }
